@@ -205,8 +205,8 @@ export function useFinanceCategories() {
     (categoryNameOrId: string): string => {
       if (!categoryNameOrId?.trim()) return EXPENSE_CATEGORY_DISPLAY_NONE
       const cat = categories.find((c) => c.name === categoryNameOrId || c.id === categoryNameOrId)
-      if (cat) return capitalizeFirstPl(cat.label)
-      return EXPENSE_CATEGORY_DISPLAY_NONE
+      // A category that was removed still names the items saved with it.
+      return capitalizeFirstPl(cat?.label ?? categoryNameOrId)
     },
     [categories]
   )

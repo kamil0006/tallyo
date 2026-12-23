@@ -172,7 +172,20 @@ const DEMO_SCHEDULED_EXPENSES: DemoScheduledExpense[] = [
 ]
 
 const currentYear = new Date().getFullYear()
-const { expenses: DEMO_EXPENSES, income: DEMO_INCOME } = getDemoData(currentYear)
+
+/** Last year too, with slightly lower amounts, so earlier periods are not empty. */
+function getDemoYears() {
+  const current = getDemoData(currentYear)
+  const previous = getDemoData(currentYear - 1)
+  const earlier = <T extends { id: string; amount: number }>(rows: T[]): T[] =>
+    rows.map((row) => ({ ...row, id: `p${row.id}`, amount: Math.round(row.amount * 0.9) }))
+  return {
+    expenses: [...earlier(previous.expenses), ...current.expenses],
+    income: [...earlier(previous.income), ...current.income],
+  }
+}
+
+const { expenses: DEMO_EXPENSES, income: DEMO_INCOME } = getDemoYears()
 
 export const DEMO_NET_WORTH: DemoNetWorth = { cash: 800, bankAccount: 4200, assets: 12000 }
 
@@ -488,7 +501,7 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
 
   const updateNetWorthPosition = (key: NetWorthPositionKey, delta: number) => {
     setNetWorth((prev) => {
-      const next = { ...prev, [key]: Math.max(0, prev[key] + delta) }
+      const next = { ...prev, [key]: Math.round((prev[key] + delta) * 100) / 100 }
       try {
         localStorage.setItem(NET_WORTH_STORAGE_KEY, JSON.stringify(next))
       } catch {

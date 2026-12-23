@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { LayoutDashboard, Receipt, Repeat, BarChart3, Wallet } from 'lucide-react'
 import { getSubpageOutletVariants } from '../../lib/layoutSectionMotion'
@@ -18,6 +19,14 @@ export function FinancesLayout() {
   const reduceMotion = useReducedMotion()
   const contentVariants = getSubpageOutletVariants(reduceMotion)
 
+  // On phones the tabs scroll sideways — keep the current one in view.
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav && active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+  }, [location.pathname])
+
   return (
     <div className="space-y-5 sm:space-y-6">
       <div>
@@ -25,7 +34,7 @@ export function FinancesLayout() {
         <p className="mt-1 text-base text-(--text-muted)">{t('layout.subtitle')}</p>
       </div>
 
-      <nav className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-theme sm:gap-2 md:flex-wrap">
+      <nav ref={navRef} className="relative -mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-theme sm:gap-2 md:flex-wrap">
         {subNavItems.map((item) => (
           <NavLink
             key={item.to}
@@ -45,18 +54,16 @@ export function FinancesLayout() {
         ))}
       </nav>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={location.pathname}
-          variants={contentVariants}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          className="space-y-6"
-        >
-          <Outlet />
-        </motion.div>
-      </AnimatePresence>
+      {/* No exit animation: the next page would mount inside the leaving one, and then once more. */}
+      <motion.div
+        key={location.pathname}
+        variants={contentVariants}
+        initial="hidden"
+        animate="visible"
+        className="space-y-6"
+      >
+        <Outlet />
+      </motion.div>
     </div>
   )
 }
