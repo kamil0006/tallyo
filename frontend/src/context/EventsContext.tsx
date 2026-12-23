@@ -3,7 +3,8 @@ import { useAuth } from './AuthContext'
 import { eventsApi } from '../lib/api'
 import { queryKeys } from '../lib/queryKeys'
 import { useAuthenticatedQueryEnabled } from '../hooks/useAuthenticatedQueryEnabled'
-import { DEFAULT_EVENT_CATEGORIES, type EventCategory } from '../lib/eventCategories'
+import { shiftYmd, todayYmd } from '../lib/localDate'
+import { DEFAULT_EVENT_CATEGORIES, getCategoryColor, type EventCategory } from '../lib/eventCategories'
 
 export type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
 export type RecurrenceUnit = 'day' | 'week' | 'month' | 'year'
@@ -20,12 +21,11 @@ export interface DemoEvent {
   recurrenceInterval?: number
   recurrenceUnit?: RecurrenceUnit
   recurrenceUntil?: string
-  linkedTodoId?: string | null
   sourceEventId?: string
 }
 
 /** Single date format for UI and comparisons (YYYY-MM-DD). */
-export function normalizeEventDate(raw: string): string {
+function normalizeEventDate(raw: string): string {
   return raw.split('T')[0]
 }
 
@@ -41,7 +41,6 @@ function normalizeEvent(e: {
   recurrenceInterval?: number | null
   recurrenceUnit?: RecurrenceUnit | null
   recurrenceUntil?: string | null
-  linkedTodoId?: string | null
 }): DemoEvent {
   return {
     id: e.id,
@@ -55,32 +54,27 @@ function normalizeEvent(e: {
     recurrenceInterval: e.recurrenceInterval ?? undefined,
     recurrenceUnit: e.recurrenceUnit ?? undefined,
     recurrenceUntil: e.recurrenceUntil ? normalizeEventDate(e.recurrenceUntil) : undefined,
-    linkedTodoId: e.linkedTodoId ?? null,
   }
 }
 
-function getDemoEvents(year: number): DemoEvent[] {
-  const y = year.toString()
-  const pad = (m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-
-  return [
-    { id: '1', title: 'Spotkanie z klientem', date: pad(3, 5), time: '10:00', category: 'praca', color: '#82a7cf' },
-    { id: '2', title: 'Urodziny mamy', date: pad(3, 12), category: 'prywatne', color: '#b58cc4' },
-    { id: '3', title: 'Wizyta u dentysty', date: pad(3, 18), time: '14:30', category: 'zdrowie', color: '#63b28f' },
-    { id: '4', title: 'Spotkanie zespołu', date: pad(3, 22), time: '09:00', category: 'praca', color: '#82a7cf' },
-    { id: '5', title: 'Kino z przyjaciółmi', date: pad(3, 28), time: '19:00', category: 'rozrywka', color: '#c9a35c' },
-    { id: '6', title: 'Prezentacja projektu', date: pad(4, 3), time: '11:00', category: 'praca', color: '#82a7cf' },
-    { id: '7', title: 'Wakacje – wyjazd', date: pad(4, 15), category: 'rozrywka', color: '#63b28f' },
-    { id: '8', title: 'Rocznica ślubu', date: pad(4, 20), category: 'prywatne', color: '#b58cc4' },
-    { id: '9', title: 'Kontrola samochodu', date: pad(5, 8), time: '08:00', category: 'inne', color: '#c9a35c' },
-    { id: '10', title: 'Urodziny', date: pad(5, 25), category: 'prywatne', color: '#b58cc4', recurrenceType: 'yearly' },
-    { id: '11', title: 'Konferencja IT', date: pad(6, 10), category: 'praca', color: '#82a7cf' },
-    { id: '12', title: 'Wesele kolegi', date: pad(6, 21), category: 'prywatne', color: '#b58cc4' },
+/** Placed around today, so the demo calendar is never empty. */
+function getDemoEvents(): DemoEvent[] {
+  const day = (offset: number) => shiftYmd(todayYmd(), offset)
+  const list: DemoEvent[] = [
+    { id: '1', title: 'Spotkanie zespołu', date: day(-21), time: '09:00', category: 'praca', recurrenceType: 'weekly' },
+    { id: '2', title: 'Kontrola samochodu', date: day(-12), time: '08:00', category: 'inne' },
+    { id: '3', title: 'Kolacja z rodziną', date: day(-5), time: '18:00', category: 'prywatne' },
+    { id: '4', title: 'Trening', date: day(0), time: '18:30', category: 'zdrowie' },
+    { id: '5', title: 'Spotkanie z klientem', date: day(2), time: '10:00', category: 'praca' },
+    { id: '6', title: 'Urodziny mamy', date: day(4), category: 'prywatne', recurrenceType: 'yearly' },
+    { id: '7', title: 'Kino z przyjaciółmi', date: day(4), time: '19:00', category: 'rozrywka' },
+    { id: '8', title: 'Wizyta u dentysty', date: day(9), time: '14:30', category: 'zdrowie' },
+    { id: '9', title: 'Prezentacja projektu', date: day(15), time: '11:00', category: 'praca' },
+    { id: '10', title: 'Wyjazd w góry', date: day(24), category: 'rozrywka' },
   ]
+  return list.map((event) => ({ ...event, color: getCategoryColor(event.category) }))
 }
 
-const currentYear = new Date().getFullYear()
-const INITIAL_DEMO_EVENTS = getDemoEvents(currentYear)
 const EVENT_CATEGORY_STORAGE_PREFIX = 'tallyo_event_categories_v1'
 const EVENT_RECURRENCE_STORAGE_PREFIX = 'tallyo_event_recurrence_v1'
 
@@ -127,82 +121,6 @@ function saveRecurrenceSnapshots(storageKey: string, map: Record<string, Recurre
   localStorage.setItem(storageKey, JSON.stringify(map))
 }
 
-function toDate(value: string): Date {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, (month ?? 1) - 1, day ?? 1)
-}
-
-function formatDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-function addRecurrenceStep(base: Date, interval: number, unit: RecurrenceUnit): Date {
-  const next = new Date(base)
-  if (unit === 'day') next.setDate(next.getDate() + interval)
-  if (unit === 'week') next.setDate(next.getDate() + interval * 7)
-  if (unit === 'month') next.setMonth(next.getMonth() + interval)
-  if (unit === 'year') next.setFullYear(next.getFullYear() + interval)
-  return next
-}
-
-function recurrenceToStep(event: DemoEvent): { interval: number; unit: RecurrenceUnit } | null {
-  const type = event.recurrenceType
-  if (!type || type === 'none') return null
-  if (type === 'daily') return { interval: 1, unit: 'day' }
-  if (type === 'weekly') return { interval: 1, unit: 'week' }
-  if (type === 'monthly') return { interval: 1, unit: 'month' }
-  if (type === 'yearly') return { interval: 1, unit: 'year' }
-  if (type === 'custom') {
-    return {
-      interval: Math.max(1, event.recurrenceInterval ?? 1),
-      unit: event.recurrenceUnit ?? 'day',
-    }
-  }
-  return null
-}
-
-export function expandRecurringEvents(events: DemoEvent[], startDate: string, endDate: string): DemoEvent[] {
-  const rangeStart = toDate(startDate)
-  const rangeEnd = toDate(endDate)
-  const expanded: DemoEvent[] = []
-
-  events.forEach((event) => {
-    const step = recurrenceToStep(event)
-    const baseDate = toDate(normalizeEventDate(event.date))
-    const recurrenceEnd = event.recurrenceUntil ? toDate(event.recurrenceUntil) : null
-
-    if (!step) {
-      if (baseDate >= rangeStart && baseDate <= rangeEnd) expanded.push(event)
-      return
-    }
-
-    let cursor = baseDate
-    let safety = 0
-    while (cursor <= rangeEnd && safety < 1000) {
-      if (recurrenceEnd && cursor > recurrenceEnd) break
-      if (cursor >= rangeStart) {
-        expanded.push({
-          ...event,
-          id: `${event.id}::${formatDate(cursor)}`,
-          date: formatDate(cursor),
-          sourceEventId: event.id,
-        })
-      }
-      cursor = addRecurrenceStep(cursor, step.interval, step.unit)
-      safety += 1
-    }
-  })
-
-  return expanded.sort((a, b) => {
-    const dateDiff = a.date.localeCompare(b.date)
-    if (dateDiff !== 0) return dateDiff
-    const timeA = a.time ?? '99:99'
-    const timeB = b.time ?? '99:99'
-    if (timeA !== timeB) return timeA.localeCompare(timeB)
-    return a.title.localeCompare(b.title)
-  })
-}
-
 export function useEvents() {
   const { isDemoMode, user } = useAuth()
   const queryClient = useQueryClient()
@@ -216,7 +134,7 @@ export function useEvents() {
   const { data: events = [], isPending } = useQuery({
     queryKey: key,
     queryFn: isDemoMode
-      ? () => INITIAL_DEMO_EVENTS
+      ? getDemoEvents
       : () =>
           eventsApi.getAll().then((data) => {
             const recurrenceSnapshots = loadRecurrenceSnapshots(recurrenceStorageKey)

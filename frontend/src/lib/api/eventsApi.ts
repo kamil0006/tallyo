@@ -1,4 +1,5 @@
 import { api } from './client'
+import { serializeUpdate } from './learningApi'
 
 export interface EventDto {
   id: string
@@ -12,7 +13,6 @@ export interface EventDto {
   recurrenceInterval?: number
   recurrenceUnit?: 'day' | 'week' | 'month' | 'year'
   recurrenceUntil?: string
-  linkedTodoId?: string | null
 }
 
 export interface EventCategoryDto {
@@ -27,7 +27,7 @@ export const eventsApi = {
   getAll: () => api<EventDto[]>('/events'),
   create: (data: Omit<EventDto, 'id'>) => api<EventDto>('/events', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: Partial<Omit<EventDto, 'id'>>) =>
-    api<EventDto>(`/events/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    api<EventDto>(`/events/${id}`, { method: 'PATCH', body: serializeUpdate(data) }),
   delete: (id: string) => api(`/events/${id}`, { method: 'DELETE' }),
 }
 
