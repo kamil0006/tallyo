@@ -6,6 +6,7 @@ export const TODO_CATEGORIES: TodoCategory[] = ['dom', 'praca', 'finanse', 'nauk
 
 export interface TodoItem {
   id: string
+  /** The first line is the title, the rest are details. Use splitTodoText or todoTitle to show it. */
   text: string
   done: boolean
   createdAt: string
@@ -14,8 +15,6 @@ export interface TodoItem {
   priority: TodoPriority
   category: TodoCategory
   archivedAt: string | null
-  noteId: string | null
-  linkedEventId?: string | null
 }
 
 export function localISODate(d = new Date()): string {
@@ -88,36 +87,37 @@ export function normalizeCategory(v: string | undefined | null): TodoCategory {
   return 'inne'
 }
 
-export type TodoTabFilter = 'today' | 'upcoming' | 'all' | 'done'
-
 export function isArchivedTodo(t: TodoItem): boolean {
   return !!t.archivedAt
 }
 
-/** The task belongs to the Today bucket (due today or earlier, or no date), not filtered by done status. */
-export function todoInTodayBucket(t: TodoItem): boolean {
-  if (isArchivedTodo(t)) return false
-  const endToday = parseLocalYMD(localISODate())
-  endToday.setHours(23, 59, 59, 999)
-  if (!t.dueDate) return true
-  return parseLocalYMD(t.dueDate).getTime() <= endToday.getTime()
+export function splitTodoText(text: string): { title: string; details: string } {
+  const [title, ...rest] = text.trim().split('\n')
+  return { title: title.trim(), details: rest.join('\n').trim() }
 }
 
-export function todoMatchesTab(t: TodoItem, tab: TodoTabFilter): boolean {
-  if (isArchivedTodo(t)) return false
-  if (tab === 'done') return t.done
-  if (t.done) return false
+export function joinTodoText(title: string, details: string): string {
+  const line = title.replace(/\s+/g, ' ').trim()
+  return details.trim() ? `${line}\n${details.trim()}` : line
+}
 
-  if (tab === 'today') {
-    return todoInTodayBucket(t)
+export function todoTitle(todo: Pick<TodoItem, 'text'>): string {
+  return splitTodoText(todo.text).title
+}
+
+export type TodoGroup = 'overdue' | 'today' | 'upcoming' | 'none' | 'done'
+
+/** Tasks by due date, each group in display order. Archived tasks are left out. */
+export function groupTodos(todos: TodoItem[]): Record<TodoGroup, TodoItem[]> {
+  const groups: Record<TodoGroup, TodoItem[]> = { overdue: [], today: [], upcoming: [], none: [], done: [] }
+  for (const todo of [...todos].sort(compareTodosForDisplay)) {
+    if (isArchivedTodo(todo)) continue
+    groups[todo.done ? 'done' : todoDateStatus(todo.dueDate)].push(todo)
   }
-  if (tab === 'upcoming') {
-    if (!t.dueDate) return false
-    const endToday = parseLocalYMD(localISODate())
-    endToday.setHours(23, 59, 59, 999)
-    return parseLocalYMD(t.dueDate).getTime() > endToday.getTime()
-  }
-  return tab === 'all'
+  // Upcoming reads as a schedule: by day and hour, not by priority.
+  const when = (t: TodoItem) => `${t.dueDate} ${t.dueTime ?? '99:99'}`
+  groups.upcoming.sort((a, b) => when(a).localeCompare(when(b)))
+  return groups
 }
 
 export function compareTodosForDisplay(a: TodoItem, b: TodoItem): number {

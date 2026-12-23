@@ -58,6 +58,7 @@ ENCRYPTION_KEY=<node -e "console.log(require('crypto').randomBytes(32).toString(
 ### Dane wrażliwe
 
 - AES-256-GCM (`ENCRYPTION_ENABLED=true`) dla:
+  - To-do: treść zadania
   - Notatki: treść, tytuł, źródło referencji
   - Finanse (tekst): nazwy transakcji, źródła przychodów, nazwy kont, opisy korekt
 - Kwoty finansowe pozostają jako liczby (sortowanie w DB)
@@ -66,7 +67,7 @@ ENCRYPTION_KEY=<node -e "console.log(require('crypto').randomBytes(32).toString(
 
 - Zod na wszystkich route'ach API
 - Limity długości pól tekstowych
-- Ownership powiązań: todo ↔ event ↔ note, learning session ↔ course/project/book
+- Ownership powiązań: learning session ↔ course/project/book
 - Sanityzacja URL (`http`/`https` only) w notatkach i nauce
 
 ### Frontend

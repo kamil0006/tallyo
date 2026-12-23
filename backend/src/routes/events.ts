@@ -2,9 +2,6 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { getAuthUser } from '../middleware/auth.js'
 import { prisma } from '../lib/prisma.js'
-import { assertTodoOwned } from '../lib/ownership.js'
-
-const cuidLike = z.string().min(1).max(64)
 
 const createSchema = z.object({
   title: z.string().min(1).max(300),
@@ -13,10 +10,15 @@ const createSchema = z.object({
   category: z.string().max(100).optional(),
   color: z.string().max(20).optional(),
   notes: z.string().max(5000).optional(),
-  linkedTodoId: cuidLike.nullable().optional(),
 })
 
-const updateSchema = createSchema.partial()
+// null clears a field; leaving it out keeps it.
+const updateSchema = createSchema.partial().extend({
+  time: createSchema.shape.time.nullable(),
+  category: createSchema.shape.category.nullable(),
+  color: createSchema.shape.color.nullable(),
+  notes: createSchema.shape.notes.nullable(),
+})
 
 export const eventsRouter = Router()
 
@@ -32,7 +34,6 @@ eventsRouter.get('/', async (req, res) => {
 eventsRouter.post('/', async (req, res) => {
   const userId = getAuthUser(req).userId
   const data = createSchema.parse(req.body)
-  await assertTodoOwned(userId, data.linkedTodoId)
   const event = await prisma.event.create({
     data: {
       userId,
@@ -42,7 +43,6 @@ eventsRouter.post('/', async (req, res) => {
       category: data.category?.trim() ?? null,
       color: data.color?.trim() ?? null,
       notes: data.notes?.trim() ?? null,
-      linkedTodoId: data.linkedTodoId?.trim() ?? null,
     },
   })
   res.status(201).json(event)
@@ -54,9 +54,6 @@ eventsRouter.patch('/:id', async (req, res) => {
   const data = updateSchema.parse(req.body)
   const existing = await prisma.event.findFirst({ where: { id, userId } })
   if (!existing) return res.status(404).json({ error: 'Nie znaleziono' })
-  if (data.linkedTodoId !== undefined) {
-    await assertTodoOwned(userId, data.linkedTodoId)
-  }
   const updated = await prisma.event.update({
     where: { id },
     data: {
@@ -66,7 +63,6 @@ eventsRouter.patch('/:id', async (req, res) => {
       ...(data.category !== undefined && { category: data.category?.trim() ?? null }),
       ...(data.color !== undefined && { color: data.color?.trim() ?? null }),
       ...(data.notes !== undefined && { notes: data.notes?.trim() ?? null }),
-      ...(data.linkedTodoId !== undefined && { linkedTodoId: data.linkedTodoId?.trim() ?? null }),
     },
   })
   res.json(updated)

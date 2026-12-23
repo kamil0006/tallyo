@@ -1,4 +1,4 @@
-import { localISODate, type TodoCategory, type TodoPriority } from './todoDomain'
+import { localISODate, parseLocalYMD, type TodoCategory, type TodoPriority } from './todoDomain'
 
 export interface QuickParsedTodo {
   text: string
@@ -8,63 +8,87 @@ export interface QuickParsedTodo {
   category: TodoCategory
 }
 
-const CATEGORY_PATTERN = /#(dom|praca|finanse|nauka|zdrowie|inne)\b/gi
+const DAY_OFFSETS: Record<string, number> = {
+  dziś: 0,
+  dzis: 0,
+  dzisiaj: 0,
+  today: 0,
+  jutro: 1,
+  tomorrow: 1,
+  pojutrze: 2,
+}
 
-/** Parses natural input: "… jutro #finanse !" — heuristics, no full NLP. */
+const CATEGORY_TAGS: Record<string, TodoCategory> = {
+  '#dom': 'dom',
+  '#home': 'dom',
+  '#praca': 'praca',
+  '#work': 'praca',
+  '#finanse': 'finanse',
+  '#finance': 'finanse',
+  '#nauka': 'nauka',
+  '#learning': 'nauka',
+  '#zdrowie': 'zdrowie',
+  '#health': 'zdrowie',
+  '#inne': 'inne',
+  '#other': 'inne',
+}
+
+function parseDate(word: string): string | null {
+  if (word in DAY_OFFSETS) {
+    const d = new Date()
+    return localISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + DAY_OFFSETS[word]))
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(word)) return null
+  return localISODate(parseLocalYMD(word)) === word ? word : null
+}
+
+function parseTime(word: string): string | null {
+  const match = word.match(/^(\d{1,2}):(\d{2})$/)
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null
+  return `${match[1].padStart(2, '0')}:${match[2]}`
+}
+
+/** Reads "Zapłacić rachunki jutro 14:30 #finanse !" word by word; what it does not know stays in the text. */
 export function parseQuickTodoInput(raw: string): QuickParsedTodo {
-  let s = raw.trim()
-  let category: TodoCategory = 'inne'
-  const catMatch = s.match(CATEGORY_PATTERN)
-  if (catMatch?.[0]) {
-    category = catMatch[0].slice(1).toLowerCase() as TodoCategory
-    s = s.replace(CATEGORY_PATTERN, '').replace(/\s+/g, ' ').trim()
-  }
-
-  let priority: TodoPriority = 'medium'
-  if (/\?\s*$/.test(s)) {
-    priority = 'low'
-    s = s.replace(/\?+\s*$/, '').trim()
-  } else if (/!\s*$/.test(s)) {
-    priority = 'high'
-    s = s.replace(/!+\s*$/, '').trim()
-  }
-
-  let dueTime: string | null = null
-  const timeMatch = s.match(/\b(\d{1,2}):(\d{2})\b/)
-  if (timeMatch) {
-    const hh = Math.min(23, Math.max(0, parseInt(timeMatch[1], 10)))
-    const mm = Math.min(59, Math.max(0, parseInt(timeMatch[2], 10)))
-    dueTime = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
-    s = s.replace(timeMatch[0], '').replace(/\s+/g, ' ').trim()
-  }
-
+  let category: TodoCategory | null = null
   let dueDate: string | null = null
-  const today = new Date()
-  const addDays = (n: number) => localISODate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n))
+  let dueTime: string | null = null
+  let important = false
+  const kept: string[] = []
 
-  const lower = s.toLowerCase()
-  if (/\b(dzisiaj|dziś)\b/i.test(lower)) {
-    dueDate = addDays(0)
-    s = s.replace(/\b(dzisiaj|dziś)\b/gi, '').replace(/\s+/g, ' ').trim()
-  } else if (/\bjutro\b/i.test(lower)) {
-    dueDate = addDays(1)
-    s = s.replace(/\bjutro\b/gi, '').trim()
-  } else if (/\bpojutrze\b/i.test(lower)) {
-    dueDate = addDays(2)
-    s = s.replace(/\bpojutrze\b/gi, '').trim()
+  for (const token of raw.trim().split(/\s+/)) {
+    const word = token.toLowerCase().replace(/[.,;!]+$/, '')
+    const date: string | null = dueDate ? null : parseDate(word)
+    const time: string | null = dueTime ? null : parseTime(word)
+    const tag: TodoCategory | undefined = category ? undefined : CATEGORY_TAGS[word]
+    if (!date && !time && !tag) {
+      kept.push(token)
+      continue
+    }
+    if (date) dueDate = date
+    if (tag) category = tag
+    if (time) {
+      dueTime = time
+      // "o 14:30" / "at 14:30" — the preposition goes with the time.
+      if (/^(o|at)$/i.test(kept[kept.length - 1] ?? '')) kept.pop()
+    }
+    if (token.endsWith('!')) important = true
   }
 
-  const isoDMY = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)
-  if (isoDMY) {
-    dueDate = `${isoDMY[1]}-${isoDMY[2]}-${isoDMY[3]}`
-    s = s.replace(isoDMY[0], '').replace(/\s+/g, ' ').trim()
+  let text = kept.join(' ')
+  if (/!$/.test(text)) {
+    important = true
+    text = text.replace(/\s*!+$/, '')
   }
+  // Nothing but shortcuts: take it literally.
+  if (!text) return { text: raw.trim(), dueDate: null, dueTime: null, priority: 'medium', category: 'inne' }
 
   return {
-    text: s.trim(),
-    dueDate,
+    text,
+    // A time on its own means today.
+    dueDate: dueDate ?? (dueTime ? localISODate() : null),
     dueTime,
-    priority,
-    category,
+    priority: important ? 'high' : 'medium',
+    category: category ?? 'inne',
   }
 }
