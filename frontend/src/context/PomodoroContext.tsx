@@ -128,6 +128,8 @@ interface PomodoroContextValue {
   sessionType: SessionType
   isOpen: boolean
   open: () => void
+  /** Opens the timer ready for this topic. A session already under way is left as it is. */
+  openFor: (topic: string, sessionType: SessionType) => void
   close: () => void
   setTopic: (topic: string | ((prev: string) => string)) => void
   setSessionType: (type: SessionType) => void
@@ -276,6 +278,17 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
 
   const setSessionType = useCallback((sessionType: SessionType) => update((prev) => ({ ...prev, sessionType })), [update])
   const open = useCallback(() => setIsOpen(true), [])
+  const openFor = useCallback(
+    (topic: string, sessionType: SessionType) => {
+      update((prev) =>
+        prev.status === 'running' || prev.status === 'paused'
+          ? prev
+          : { ...initialState(prev.selectedMinutes), topic, sessionType }
+      )
+      setIsOpen(true)
+    },
+    [update]
+  )
   const close = useCallback(() => setIsOpen(false), [])
 
   const value: PomodoroContextValue = {
@@ -286,6 +299,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
     sessionType: state.sessionType,
     isOpen,
     open,
+    openFor,
     close,
     setTopic,
     setSessionType,

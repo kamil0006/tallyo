@@ -4,6 +4,7 @@ import { Play, Pause, RotateCcw, CheckCircle2, X, Timer } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { SESSION_TYPE_OPTIONS } from '../../pages/Learning/learningUtils'
 import { usePomodoroTimer, POMODORO_MODES, POMODORO_RING } from '../../hooks/usePomodoroTimer'
+import { useEscapeKey } from '../../hooks/useEscapeKey'
 import { usePomodoro, formatClock } from '../../context/PomodoroContext'
 
 function pad(n: number) {
@@ -40,6 +41,7 @@ function PomodoroModal({ onClose }: { onClose: () => void }) {
 
   // Closing only hides the modal — the timer keeps running in the background.
   const handleClose = onClose
+  useEscapeKey(handleClose)
 
   return createPortal(
     <>
@@ -52,11 +54,14 @@ function PomodoroModal({ onClose }: { onClose: () => void }) {
       />
       <div className="fixed inset-0 z-9999 flex items-center justify-center p-4 pointer-events-none">
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('pomodoro.title')}
           initial={{ scale: 0.88, opacity: 0, y: 24 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.88, opacity: 0, y: 24 }}
           transition={{ type: 'spring', damping: 20, stiffness: 280 }}
-          className="pointer-events-auto relative w-full max-w-md rounded-2xl border border-(--border) bg-(--bg-card) shadow-[0_0_60px_rgba(0,0,0,0.6)] overflow-hidden"
+          className="pointer-events-auto relative max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-(--border) bg-(--bg-card) shadow-[0_0_60px_rgba(0,0,0,0.6)]"
         >
           <div
             className="h-1 w-full transition-colors duration-500"
@@ -356,54 +361,5 @@ export function GlobalPomodoro() {
         )}
       </AnimatePresence>
     </>
-  )
-}
-
-export function PomodoroCardButton() {
-  const { t } = useTranslation('learning')
-  const { open } = usePomodoro()
-  return (
-    <button
-      type="button"
-      onClick={open}
-      className="w-full flex items-center justify-between px-5 py-5 rounded-xl border border-(--accent)/30 bg-(--accent)/5 hover:bg-(--accent)/10 hover:border-(--accent)/60 transition-all group"
-    >
-      <div className="flex items-center gap-4">
-        <div className="w-12 h-12 rounded-full bg-(--accent)/15 flex items-center justify-center group-hover:bg-(--accent)/25 transition-colors shrink-0">
-          <Timer className="w-6 h-6 text-(--accent)" />
-        </div>
-        <div className="text-left">
-          <p className="font-display font-bold text-(--text-primary) text-base tracking-wide">
-            {t('pomodoro.cardTitle')}
-          </p>
-          <p className="text-sm text-(--text-muted) mt-0.5">
-            {t('pomodoro.cardSubtitle')}
-          </p>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 text-(--accent) opacity-70 group-hover:opacity-100 transition-opacity">
-        <span className="font-display text-sm hidden sm:block">{t('pomodoro.run')}</span>
-        <Play className="w-5 h-5" />
-      </div>
-    </button>
-  )
-}
-
-export function PomodoroInlineButton({ className }: { className?: string }) {
-  const { t } = useTranslation('learning')
-  const { open } = usePomodoro()
-  return (
-    <button
-      type="button"
-      onClick={open}
-      className={
-        className ??
-        'flex items-center gap-1.5 rounded-lg border border-(--accent)/30 bg-(--accent)/10 px-3 py-1.5 text-sm font-display text-(--accent) transition-colors hover:bg-(--accent)/20'
-      }
-      title={t('pomodoro.inlineButtonTitle')}
-    >
-      <Timer className="h-3.5 w-3.5 shrink-0" />
-      {t('pomodoro.inlineButton')}
-    </button>
   )
 }
