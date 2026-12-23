@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { capitalizeFirstPl } from '../../lib/capitalizeFirst'
 
 export const financeListClass =
   'divide-y divide-(--border) overflow-hidden rounded-lg border border-(--border) bg-(--bg-card)'
@@ -49,7 +50,7 @@ export function FinanceRow({
         <span
           className={`line-clamp-2 text-(--text-primary) [overflow-wrap:anywhere] ${onOpen ? 'group-hover:text-(--accent)' : ''}`}
         >
-          {title}
+          {capitalizeFirstPl(title)}
         </span>
         {metaText && <span className="mt-0.5 block text-sm text-(--text-muted)">{metaText}</span>}
         {note && (

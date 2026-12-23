@@ -30,6 +30,7 @@ import { useFinanceTransactionSubmit, type TransactionFormData } from '../../hoo
 import { useFinanceUsesApi } from '../../hooks/useFinanceUsesApi'
 import { useTransactionsList, type Transaction } from '../../hooks/useTransactionsList'
 import { expensesApi, incomeApi, scheduledExpensesApi } from '../../lib/api'
+import { capitalizeFirstPl } from '../../lib/capitalizeFirst'
 import { EXPENSE_CATEGORY_NONE } from '../../lib/expenseCategoryConstants'
 import { parseAmount } from '../../lib/financeSummary'
 import { invalidateFinanceQueries } from '../../lib/invalidateFinanceQueries'
@@ -97,7 +98,7 @@ export function Transactions() {
 
   const requestDelete = (tx: Transaction) => {
     deletedRef.current[keyOf(tx)] = tx
-    scheduleDelete({ id: keyOf(tx) }, tx.name)
+    scheduleDelete({ id: keyOf(tx) }, capitalizeFirstPl(tx.name))
   }
 
   const saveEdit = async (tx: Transaction, data: TransactionFormData) => {
