@@ -16,6 +16,7 @@ import { FinancePageSkeleton } from '../../components/skeletons'
 import { useFinanceCategories } from '../../context/FinanceCategoriesContext'
 import { useFinanceData } from '../../hooks/useFinanceData'
 import { useRecurringActions } from '../../hooks/useRecurringActions'
+import { capitalizeFirstPl } from '../../lib/capitalizeFirst'
 import { formatPln } from '../../lib/currency'
 import { nextPaymentDate } from '../../lib/financeSummary'
 import type { ScheduledExpenseRow } from '../../lib/financeTypes'
@@ -81,7 +82,7 @@ export function Recurring() {
             </button>
             <button
               type="button"
-              onClick={() => scheduleDelete(cost, cost.name)}
+              onClick={() => scheduleDelete(cost, capitalizeFirstPl(cost.name))}
               aria-label={t('form.deleteAria', { name: cost.name })}
               title={t('common:delete')}
               className={`${financeIconBtnClass} -ml-1 hover:text-(--danger)`}

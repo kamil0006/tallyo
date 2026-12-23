@@ -9,6 +9,7 @@ import { getMonthsInQuarter, useChartPeriod, type ChartPeriod } from '../../cont
 import { useFinanceCategories } from '../../context/FinanceCategoriesContext'
 import { useFinanceData } from '../../hooks/useFinanceData'
 import { buildTransactionsDrilldownSearch } from '../../lib/buildDrilldownSearch'
+import { capitalizeFirstPl } from '../../lib/capitalizeFirst'
 import { formatPln, formatShare } from '../../lib/currency'
 import {
   cumulativeByDay,
@@ -123,7 +124,7 @@ export function Analytics() {
       ? `/finances/transactions?${buildTransactionsDrilldownSearch(category, { period }, months[0].month, period.year)}`
       : undefined,
   }))
-  const topItems = topExpenses(expenses, TOP_LIMIT).map((e) => ({ key: e.name, label: e.name, amount: e.amount }))
+  const topItems = topExpenses(expenses, TOP_LIMIT).map((e) => ({ key: e.name, label: capitalizeFirstPl(e.name), amount: e.amount }))
   const paymentItems = (['card', 'cash', 'unset'] as const)
     .map((method) => ({
       key: method,

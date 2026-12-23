@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TransactionFormData } from '../../hooks/useFinanceTransactionSubmit'
+import { capitalizeFirstPl } from '../../lib/capitalizeFirst'
 import { EXPENSE_CATEGORY_NONE } from '../../lib/expenseCategoryConstants'
 import { amountToInput, parseAmount } from '../../lib/financeSummary'
 import { todayYmd } from '../../lib/localDate'
@@ -46,7 +47,7 @@ export function TransactionForm({ type, title, hint, initial, onSubmit, onClose 
     if (!payment) return setError(t('form.paymentMissing'))
     void submit(() =>
       onSubmit({
-        name: name.trim(),
+        name: capitalizeFirstPl(name),
         amount: value,
         category,
         date,
