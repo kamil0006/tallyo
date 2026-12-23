@@ -11,8 +11,6 @@ export interface TodoApiRecord {
   priority?: string | null
   category?: string | null
   archivedAt?: string | null
-  noteId?: string | null
-  linkedEventId?: string | null
 }
 
 export interface TodoCreateBody {
@@ -21,8 +19,6 @@ export interface TodoCreateBody {
   dueTime?: string | null
   priority?: TodoPriority
   category?: TodoCategory
-  noteId?: string | null
-  linkedEventId?: string | null
 }
 
 export interface TodoUpdateBody {
@@ -33,8 +29,6 @@ export interface TodoUpdateBody {
   priority?: TodoPriority
   category?: TodoCategory
   archivedAt?: string | null
-  noteId?: string | null
-  linkedEventId?: string | null
 }
 
 export const todosApi = {

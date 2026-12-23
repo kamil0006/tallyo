@@ -1,16 +1,13 @@
 {
   "homeAria": "Przejdź do Dashboard",
-  "version": "v1.0.0",
   "tutorialTooltip": "Samouczek – co jest w aplikacji",
   "tutorialAria": "Otwórz samouczek",
-  "searchTooltip": "Szybkie wyszukiwanie (Ctrl+K)",
-  "search": "Wyszukaj",
+  "search": "Szukaj",
   "closeMenuAria": "Zamknij menu",
   "dashboard": "Dashboard",
   "sectionOrganization": "Organizacja",
   "calendar": "Kalendarz",
   "todo": "To-do",
-  "notes": "Notatki",
   "sectionFinances": "Finanse",
   "finances": "Finanse",
   "sectionDevelopment": "Rozwój",
@@ -28,37 +25,54 @@
   "mainNavAria": "Główna nawigacja",
   "drawerAria": "Menu nawigacji",
   "search_modal": {
-    "ariaLabel": "Globalne wyszukiwanie",
-    "placeholder": "Szukaj sekcji...",
+    "ariaLabel": "Wyszukiwarka",
+    "placeholder": "Szukaj zadań, wydarzeń, sekcji…",
     "closeAria": "Zamknij",
-    "noResults": "Brak pasujących sekcji",
-    "overview": "Przegląd",
-    "expandAria": "Rozwiń",
-    "collapseAria": "Zwiń",
-    "escClose": "zamknij",
-    "shortcutPalette": "paleta",
-    "shortcutExpense": "wydatek",
-    "shortcutIncome": "przychód",
-    "shortcutNote": "notatka",
-    "shortcutTodo": "to-do",
+    "noResults": "Nic nie znaleziono dla „{{query}}”",
+    "keyboardHint": "↑ ↓ wybór, Enter otwiera, Esc zamyka",
+    "groups": {
+      "actions": "Szybkie akcje",
+      "places": "Przejdź do"
+    },
+    "addExpense": "Dodaj wydatek",
+    "addIncome": "Dodaj przychód",
+    "addTodo": "Dodaj zadanie",
+    "openTimer": "Otwórz timer nauki",
+    "done": "zrobione",
     "keywords": {
-      "dashboard": ["strona główna", "pulpit"],
-      "finances": ["pieniądze", "transakcje", "rachunki"],
-      "notes": ["notatki", "pomysły", "referencje"],
-      "calendar": ["wydarzenia", "terminy"],
-      "todo": ["zadania", "lista"],
-      "habits": ["cele", "nawyki"],
-      "learning": ["kursy", "książki", "projekty"]
+      "dashboard": [
+        "strona główna",
+        "pulpit"
+      ],
+      "finances": [
+        "pieniądze",
+        "transakcje",
+        "rachunki"
+      ],
+      "calendar": [
+        "wydarzenia",
+        "terminy"
+      ],
+      "todo": [
+        "zadania",
+        "lista",
+        "notatki"
+      ],
+      "habits": [
+        "cele",
+        "nawyki"
+      ],
+      "learning": [
+        "kursy",
+        "książki",
+        "projekty"
+      ]
     },
     "children": {
       "financesTransactions": "Transakcje",
       "financesRecurring": "Stałe koszty",
       "financesNetWorth": "Wartość netto",
       "financesAnalytics": "Analityka",
-      "notesInbox": "Inbox",
-      "notesIdeas": "Pomysły",
-      "notesReferences": "Referencje",
-      "notesArchive": "Archiwum",
       "learningHours": "Czas nauki",
       "learningCourses": "Kursy",
       "learningProjects": "Projekty",

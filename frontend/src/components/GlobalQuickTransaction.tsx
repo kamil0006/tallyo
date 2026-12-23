@@ -1,35 +1,22 @@
-import { TransactionModal } from './TransactionModal'
+import { useTranslation } from 'react-i18next'
 import { useQuickAdd } from '../context/QuickAddContext'
-import { useFinanceCategories } from '../context/FinanceCategoriesContext'
-import { useFinanceTransactionSubmit, type TransactionFormData } from '../hooks/useFinanceTransactionSubmit'
+import { useFinanceTransactionSubmit } from '../hooks/useFinanceTransactionSubmit'
+import { TransactionForm } from './finance/TransactionForm'
 
-/** Transaction-adding modal invoked via global shortcuts (e.g. Ctrl+E). */
+/** Adding income or an expense — from Finances and from the keyboard shortcuts (e.g. Ctrl+E). */
 export function GlobalQuickTransaction() {
+  const { t } = useTranslation('finances')
   const { transactionType, closeTransaction } = useQuickAdd()
   const { submit } = useFinanceTransactionSubmit()
-  const { categories: finCats, addCategory, deleteCategory } = useFinanceCategories()
-
-  const categoriesForModal = finCats.map((c) => ({
-    id: c.id,
-    name: c.name,
-    label: c.label,
-    color: c.color,
-  }))
-
-  const handleSubmit = async (data: TransactionFormData) => {
-    if (!transactionType) return
-    await submit(transactionType, data)
-  }
+  if (!transactionType) return null
 
   return (
-    <TransactionModal
-      isOpen={transactionType !== null}
+    <TransactionForm
+      key={transactionType}
+      type={transactionType}
+      title={t(transactionType === 'income' ? 'transactions.newIncome' : 'transactions.newExpense')}
+      onSubmit={(data) => submit(transactionType, data)}
       onClose={closeTransaction}
-      onSubmit={handleSubmit}
-      type={transactionType ?? 'expense'}
-      categories={categoriesForModal}
-      onAddCategory={addCategory}
-      onDeleteCategory={deleteCategory}
     />
   )
 }

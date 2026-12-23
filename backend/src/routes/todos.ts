@@ -3,11 +3,11 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { getAuthUser } from '../middleware/auth.js'
 import { prisma } from '../lib/prisma.js'
-import { assertTodoLinksOwned } from '../lib/ownership.js'
+import { TODO_TEXT_MAX } from '../lib/backupSchemas.js'
+import { decryptField, encryptField } from '../lib/encryption.js'
 
 const priorityEnum = z.enum(['low', 'medium', 'high'])
 const categoryEnum = z.enum(['dom', 'praca', 'finanse', 'nauka', 'zdrowie', 'inne'])
-const cuidLike = z.string().min(1).max(64)
 
 function parseDueDateInput(v: string | null | undefined): Date | null | undefined {
   if (v === undefined) return undefined
@@ -17,28 +17,26 @@ function parseDueDateInput(v: string | null | undefined): Date | null | undefine
 }
 
 const createSchema = z.object({
-  text: z.string().min(1).max(2000),
+  text: z.string().min(1).max(TODO_TEXT_MAX),
   dueDate: z.string().optional().nullable(),
   dueTime: z.string().max(10).optional().nullable(),
   priority: priorityEnum.optional(),
   category: categoryEnum.optional(),
-  noteId: cuidLike.optional().nullable(),
-  linkedEventId: cuidLike.optional().nullable(),
 })
 
 const updateSchema = z
   .object({
     done: z.boolean().optional(),
-    text: z.string().min(1).max(2000).optional(),
+    text: z.string().min(1).max(TODO_TEXT_MAX).optional(),
     dueDate: z.string().nullable().optional(),
     dueTime: z.string().max(10).nullable().optional(),
     priority: priorityEnum.optional(),
     category: categoryEnum.optional(),
     archivedAt: z.string().datetime().nullable().optional(),
-    noteId: cuidLike.nullable().optional(),
-    linkedEventId: cuidLike.nullable().optional(),
   })
   .refine((o) => Object.keys(o).length > 0, { message: 'Brak pól do aktualizacji' })
+
+const decryptTodoRow = <T extends { text: string }>(todo: T): T => ({ ...todo, text: decryptField(todo.text) })
 
 export const todosRouter = Router()
 
@@ -48,27 +46,24 @@ todosRouter.get('/', async (req, res) => {
     where: { userId },
     orderBy: [{ done: 'asc' }, { dueDate: 'asc' }, { createdAt: 'desc' }],
   })
-  res.json(todos)
+  res.json(todos.map(decryptTodoRow))
 })
 
 todosRouter.post('/', async (req, res) => {
   const userId = getAuthUser(req).userId
   const data = createSchema.parse(req.body)
-  await assertTodoLinksOwned(userId, { noteId: data.noteId, linkedEventId: data.linkedEventId })
   const dueDate = parseDueDateInput(data.dueDate ?? undefined)
   const todo = await prisma.todo.create({
     data: {
       userId,
-      text: data.text.trim(),
+      text: encryptField(data.text.trim()),
       dueDate: dueDate === undefined ? undefined : dueDate,
       dueTime: data.dueTime?.trim() || null,
       priority: data.priority ?? 'medium',
       category: data.category ?? 'inne',
-      noteId: data.noteId?.trim() || null,
-      linkedEventId: data.linkedEventId?.trim() || null,
     },
   })
-  res.status(201).json(todo)
+  res.status(201).json(decryptTodoRow(todo))
 })
 
 todosRouter.patch('/:id', async (req, res) => {
@@ -78,14 +73,9 @@ todosRouter.patch('/:id', async (req, res) => {
   const existing = await prisma.todo.findFirst({ where: { id, userId } })
   if (!existing) return res.status(404).json({ error: 'Nie znaleziono' })
 
-  await assertTodoLinksOwned(userId, {
-    noteId: data.noteId !== undefined ? data.noteId : undefined,
-    linkedEventId: data.linkedEventId !== undefined ? data.linkedEventId : undefined,
-  })
-
   const patch: Record<string, unknown> = {}
   if (data.done !== undefined) patch.done = data.done
-  if (data.text !== undefined) patch.text = data.text.trim()
+  if (data.text !== undefined) patch.text = encryptField(data.text.trim())
   if (data.dueDate !== undefined) {
     const parsed = parseDueDateInput(data.dueDate === null ? null : data.dueDate)
     patch.dueDate = parsed === undefined ? undefined : parsed
@@ -95,14 +85,12 @@ todosRouter.patch('/:id', async (req, res) => {
   if (data.category !== undefined) patch.category = data.category
   if (data.archivedAt !== undefined)
     patch.archivedAt = data.archivedAt === null ? null : new Date(data.archivedAt)
-  if (data.noteId !== undefined) patch.noteId = data.noteId?.trim() || null
-  if (data.linkedEventId !== undefined) patch.linkedEventId = data.linkedEventId?.trim() || null
 
   const updated = await prisma.todo.update({
     where: { id },
     data: patch as Prisma.TodoUpdateInput,
   })
-  res.json(updated)
+  res.json(decryptTodoRow(updated))
 })
 
 /** Deletes all of the user's completed todos (does not archive). */

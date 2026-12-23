@@ -21,8 +21,6 @@ export interface TodoCreatePayload {
   dueTime?: string | null
   priority?: TodoPriority
   category?: TodoCategory
-  noteId?: string | null
-  linkedEventId?: string | null
 }
 
 export type TodoUpdatePayload = Partial<{
@@ -33,8 +31,6 @@ export type TodoUpdatePayload = Partial<{
   priority: TodoPriority
   category: TodoCategory
   archivedAt: string | null
-  noteId: string | null
-  linkedEventId: string | null
 }>
 
 function normalizeTodoFromApi(raw: TodoApiRecord): TodoItem {
@@ -52,8 +48,6 @@ function normalizeTodoFromApi(raw: TodoApiRecord): TodoItem {
     priority: normalizePriority(raw.priority),
     category: normalizeCategory(raw.category),
     archivedAt: raw.archivedAt ?? null,
-    noteId: raw.noteId ?? null,
-    linkedEventId: raw.linkedEventId ?? null,
   }
 }
 
@@ -66,8 +60,6 @@ function applyTodoPatch(t: TodoItem, p: TodoUpdatePayload): TodoItem {
   if (p.priority !== undefined) next.priority = p.priority
   if (p.category !== undefined) next.category = p.category
   if (p.archivedAt !== undefined) next.archivedAt = p.archivedAt
-  if (p.noteId !== undefined) next.noteId = p.noteId
-  if (p.linkedEventId !== undefined) next.linkedEventId = p.linkedEventId
   return next
 }
 
@@ -89,11 +81,10 @@ function buildDemoTodos(): TodoItem[] {
       priority: 'high',
       category: 'finanse',
       archivedAt: null,
-      noteId: null,
     },
     {
       id: 'demo-2',
-      text: 'Zaktualizować CV',
+      text: 'Zaktualizować CV\nDopisać ostatni projekt i kurs React.\nWzór: https://europass.europa.eu',
       done: false,
       createdAt: localISODate(),
       dueDate: addDays(3),
@@ -101,7 +92,6 @@ function buildDemoTodos(): TodoItem[] {
       priority: 'medium',
       category: 'praca',
       archivedAt: null,
-      noteId: null,
     },
     {
       id: 'demo-3',
@@ -113,7 +103,6 @@ function buildDemoTodos(): TodoItem[] {
       priority: 'low',
       category: 'dom',
       archivedAt: null,
-      noteId: null,
     },
     {
       id: 'demo-4',
@@ -125,7 +114,6 @@ function buildDemoTodos(): TodoItem[] {
       priority: 'medium',
       category: 'inne',
       archivedAt: null,
-      noteId: null,
     },
     {
       id: 'demo-5',
@@ -137,7 +125,6 @@ function buildDemoTodos(): TodoItem[] {
       priority: 'low',
       category: 'inne',
       archivedAt: null,
-      noteId: null,
     },
   ]
 }
@@ -172,8 +159,6 @@ export function useTodos() {
         dueTime: payload.dueTime,
         priority: payload.priority ?? 'medium',
         category: payload.category ?? 'inne',
-        noteId: payload.noteId,
-        linkedEventId: payload.linkedEventId,
       }),
     onMutate: async (payload) => {
       await queryClient.cancelQueries({ queryKey: todosKey })
@@ -188,8 +173,6 @@ export function useTodos() {
         priority: payload.priority ?? 'medium',
         category: payload.category ?? 'inne',
         archivedAt: null,
-        noteId: payload.noteId ?? null,
-        linkedEventId: payload.linkedEventId ?? null,
       }
       queryClient.setQueryData<TodoItem[]>(todosKey, (old) =>
         [...(old ?? []), optimistic].sort(compareTodosForDisplay)
@@ -292,8 +275,6 @@ export function useTodos() {
         priority: payload.priority ?? 'medium',
         category: payload.category ?? 'inne',
         archivedAt: null,
-        noteId: payload.noteId ?? null,
-        linkedEventId: payload.linkedEventId ?? null,
       }
       queryClient.setQueryData<TodoItem[]>(todosKey, (old) =>
         [...(old ?? []), item].sort(compareTodosForDisplay)

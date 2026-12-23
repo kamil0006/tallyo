@@ -27,5 +27,6 @@
   "confirmLabelBusy": "Przywracanie…",
   "languageSection": "Język",
   "languagePolish": "Polski",
-  "languageEnglish": "English"
+  "languageEnglish": "English",
+  "version": "Wersja {{version}}"
 }

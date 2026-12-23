@@ -1,13 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const apiPort = env.VITE_API_PORT || '3002'
 
   return {
+    define: { __APP_VERSION__: JSON.stringify(version) },
     plugins: [
       react(),
       tailwindcss(),
@@ -109,14 +113,6 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined
-            // Ekosystem markdown (react-markdown + remark/rehype/micromark/unified…)
-            // jest ciężki i potrzebny tylko w Notatkach — własny chunk = leniwy load.
-            if (
-              /[\\/]node_modules[\\/](react-markdown|remark|rehype|micromark|mdast|hast|unist|unified|vfile|decode-named-character-reference|character-entities|property-information|space-separated-tokens|comma-separated-tokens|hastscript|web-namespaces|zwitch|longest-streak|trim-lines|bail|is-plain-obj|trough|estree|devlop|html-url-attributes|markdown-table|ccount|escape-string-regexp)/.test(
-                id,
-              )
-            )
-              return 'markdown'
             if (id.includes('recharts') || id.includes('d3-')) return 'charts'
             if (id.includes('framer-motion') || id.includes('motion-dom') || id.includes('motion-utils'))
               return 'motion'

@@ -1,8 +1,11 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { mergeExpensesWithScheduled, type MergedExpense, type ScheduledExpenseLike } from '../lib/expensesUtils'
-import { useMonth, inMonth, parseDate } from '../context/MonthContext'
+import { useMonth, inMonth } from '../context/MonthContext'
 import { EXPENSE_CATEGORY_NONE } from '../lib/expenseCategoryConstants'
+import { isSelectableMonth } from '../lib/periodOptions'
+import { todayYmd } from '../lib/localDate'
+import type { FinanceData } from './useFinanceData'
 import type { PaymentMethod } from '../lib/paymentMethod'
 
 export type FilterType = 'all' | 'income' | 'expense'
@@ -22,17 +25,9 @@ export interface Transaction {
   note?: string | null
 }
 
-const FALLBACK_MONTH_NAMES = ['Sty', 'Lut', 'Mar', 'Kwi', 'Maj', 'Cze', 'Lip', 'Sie', 'Wrz', 'Paź', 'Lis', 'Gru']
-
-/** Today's local date in YYYY-MM-DD format (for string comparisons with transaction dates). */
-function todayDateStr(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 /** A virtual transaction from a recurring expense should appear only on the payment day, not earlier. */
 function excludeFutureScheduled(tx: Transaction[]): Transaction[] {
-  const today = todayDateStr()
+  const today = todayYmd()
   return tx.filter((t) => !(t.isScheduled && t.date > today))
 }
 
@@ -63,45 +58,16 @@ export interface UseTransactionsListParams {
   monthCtx: ReturnType<typeof useMonth>
 }
 
-function buildTransactionsForDateRange(
-  effectiveExpenses: Parameters<typeof mergeExpensesWithScheduled>[0],
-  effectiveScheduled: Parameters<typeof mergeExpensesWithScheduled>[1],
-  effectiveIncome: {
-    id: string
-    source: string
-    amount: number
-    date: string
-    recurring: boolean
-    category?: string
-    paymentMethod?: PaymentMethod | null
-    note?: string | null
-  }[],
-  from: string,
-  to: string
-): Transaction[] {
-  const fromD = new Date(from + 'T12:00:00')
-  const toD = new Date(to + 'T12:00:00')
-  const months: { m: number; y: number }[] = []
-  const cur = new Date(fromD.getFullYear(), fromD.getMonth(), 1)
-  const end = new Date(toD.getFullYear(), toD.getMonth(), 1)
-  while (cur <= end) {
-    months.push({ m: cur.getMonth(), y: cur.getFullYear() })
-    cur.setMonth(cur.getMonth() + 1)
-  }
-  const merged: MergedExpense[] = []
-  for (const { m, y } of months) {
-    const monthExp = effectiveExpenses.filter((e) => {
-      const { year: ey, month: em } = parseDate(e.date)
-      return em === m && ey === y
-    })
-    merged.push(...mergeExpensesWithScheduled(monthExp, effectiveScheduled, m, y))
-  }
-  const inRange = (d: string) => d >= from && d <= to
-  const mergedInRange = merged.filter((e) => inRange(e.date))
-  const monthInc = effectiveIncome.filter((i) => inRange(i.date))
+type Lists = Pick<UseTransactionsListParams, 'effectiveExpenses' | 'effectiveScheduled' | 'effectiveIncome'>
 
-  const expenseTx: Transaction[] = mergedInRange.map((e) => {
-    const raw = effectiveExpenses.find((x) => x.id === e.id)
+function toTransactions(
+  { effectiveExpenses }: Lists,
+  merged: MergedExpense[],
+  income: Lists['effectiveIncome']
+): Transaction[] {
+  const byId = new Map(effectiveExpenses.map((e) => [e.id, e]))
+  const expenseTx: Transaction[] = merged.map((e) => {
+    const raw = byId.get(e.id)
     return {
       id: e.id,
       date: e.date,
@@ -117,8 +83,7 @@ function buildTransactionsForDateRange(
       note: raw?.note ?? e.note ?? null,
     }
   })
-
-  const incomeTx: Transaction[] = monthInc.map((i) => ({
+  const incomeTx: Transaction[] = income.map((i) => ({
     id: i.id,
     date: i.date,
     name: i.source,
@@ -128,8 +93,39 @@ function buildTransactionsForDateRange(
     paymentMethod: i.paymentMethod ?? null,
     note: i.note,
   }))
-
   return [...excludeFutureScheduled(expenseTx), ...incomeTx].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+function transactionsInMonth(lists: Lists, month: number, year: number): Transaction[] {
+  const expenses = lists.effectiveExpenses.filter((e) => inMonth(e.date, month, year))
+  return toTransactions(
+    lists,
+    mergeExpensesWithScheduled(expenses, lists.effectiveScheduled, month, year),
+    lists.effectiveIncome.filter((i) => inMonth(i.date, month, year))
+  )
+}
+
+/** Income, expenses and already charged recurring payments of one month, newest first. */
+export function buildMonthTransactions(lists: FinanceData, month: number, year: number): Transaction[] {
+  return transactionsInMonth(
+    { effectiveExpenses: lists.expenses, effectiveScheduled: lists.scheduled, effectiveIncome: lists.income },
+    month,
+    year
+  )
+}
+
+function transactionsInRange(lists: Lists, from: string, to: string): Transaction[] {
+  const [fromYear, fromMonth] = from.split('-').map(Number)
+  const [toYear, toMonth] = to.split('-').map(Number)
+  const merged: MergedExpense[] = []
+  for (let i = fromYear * 12 + fromMonth - 1; i <= toYear * 12 + toMonth - 1; i++) {
+    const month = i % 12
+    const year = Math.floor(i / 12)
+    const expenses = lists.effectiveExpenses.filter((e) => inMonth(e.date, month, year))
+    merged.push(...mergeExpensesWithScheduled(expenses, lists.effectiveScheduled, month, year))
+  }
+  const inRange = (row: { date: string }) => row.date >= from && row.date <= to
+  return toTransactions(lists, merged.filter(inRange), lists.effectiveIncome.filter(inRange))
 }
 
 /** Parsed query: date range and/or drill category come from URL, not duplicated in React state. */
@@ -184,57 +180,22 @@ export function useTransactionsList(params: UseTransactionsListParams) {
 
   const monthFromUrlKey = monthFromUrl ? `${monthFromUrl.month}-${monthFromUrl.year}` : ''
 
+  // Only when the address changes — otherwise the month picker would be overruled by it.
+  const setSelectedMonth = monthCtx?.setSelectedMonth
+  const setSelectedYear = monthCtx?.setSelectedYear
   useEffect(() => {
-    if (!monthCtx || !monthFromUrlKey) return
-    const [mStr, yStr] = monthFromUrlKey.split('-')
-    monthCtx.setSelectedMonth(Number(mStr))
-    monthCtx.setSelectedYear(Number(yStr))
-  }, [monthCtx, monthFromUrlKey])
+    if (!monthFromUrlKey) return
+    const [month, year] = monthFromUrlKey.split('-').map(Number)
+    if (!isSelectableMonth(month, year)) return
+    setSelectedMonth?.(month)
+    setSelectedYear?.(year)
+  }, [setSelectedMonth, setSelectedYear, monthFromUrlKey])
 
   const transactions = useMemo((): Transaction[] => {
-    if (dateRange) {
-      return buildTransactionsForDateRange(
-        effectiveExpenses,
-        effectiveScheduled,
-        effectiveIncome,
-        dateRange.from,
-        dateRange.to
-      )
-    }
-    const monthExp = effectiveExpenses.filter((e) => inMonth(e.date, selectedMonth, selectedYear))
-    const merged = mergeExpensesWithScheduled(monthExp, effectiveScheduled, selectedMonth, selectedYear)
-    const monthInc = effectiveIncome.filter((i) => inMonth(i.date, selectedMonth, selectedYear))
-
-    const expenseTx: Transaction[] = merged.map((e) => {
-      const raw = effectiveExpenses.find((x) => x.id === e.id)
-      return {
-        id: e.id,
-        date: e.date,
-        name: e.name,
-        category: e.category,
-        amount: -e.amount,
-        type: 'expense' as const,
-        paymentMethod: raw?.paymentMethod ?? e.paymentMethod ?? null,
-        isScheduled: e.isScheduled,
-        scheduledId: e.scheduledId,
-        currency: e.currency,
-        originalAmount: e.originalAmount,
-        note: raw?.note ?? e.note ?? null,
-      }
-    })
-
-    const incomeTx: Transaction[] = monthInc.map((i) => ({
-      id: i.id,
-      date: i.date,
-      name: i.source,
-      category: i.category ?? EXPENSE_CATEGORY_NONE,
-      amount: i.amount,
-      type: 'income' as const,
-      paymentMethod: i.paymentMethod ?? null,
-      note: i.note,
-    }))
-
-    return [...excludeFutureScheduled(expenseTx), ...incomeTx].sort((a, b) => b.date.localeCompare(a.date))
+    const lists = { effectiveExpenses, effectiveScheduled, effectiveIncome }
+    return dateRange
+      ? transactionsInRange(lists, dateRange.from, dateRange.to)
+      : transactionsInMonth(lists, selectedMonth, selectedYear)
   }, [effectiveExpenses, effectiveScheduled, effectiveIncome, selectedMonth, selectedYear, dateRange])
 
   const typeFilter: FilterType = drillCategory ? 'expense' : filter
@@ -265,10 +226,6 @@ export function useTransactionsList(params: UseTransactionsListParams) {
     setFilter('all')
   }
 
-  const periodLabel = dateRange
-    ? `${dateRange.from} — ${dateRange.to}`
-    : `${(monthCtx?.monthNames ?? FALLBACK_MONTH_NAMES)[selectedMonth]} ${selectedYear}`
-
   /** Which tab should look selected (drill z URL wymusza „Wydatki”). */
   const tabFilter: FilterType = drillCategory ? 'expense' : filter
 
@@ -282,6 +239,5 @@ export function useTransactionsList(params: UseTransactionsListParams) {
     drillCategory,
     dateRange,
     clearDrilldown,
-    periodLabel,
   }
 }

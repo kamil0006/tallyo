@@ -6,7 +6,6 @@ import { MonthProvider } from './context/MonthContext'
 import { ChartPeriodProvider } from './context/ChartPeriodContext'
 import { LearningProvider } from './context/LearningContext'
 import { PomodoroProvider } from './context/PomodoroContext'
-import { NotesProvider } from './context/NotesContext'
 import { GlobalSearchProvider } from './context/GlobalSearchContext'
 import { QuickAddProvider } from './context/QuickAddContext'
 import { OnboardingProvider } from './context/OnboardingContext'
@@ -37,10 +36,6 @@ const LearningCourses = lazy(() => import('./pages/Learning/LearningCourses').th
 const LearningProjects = lazy(() => import('./pages/Learning/LearningProjects').then((m) => ({ default: m.LearningProjects })))
 const LearningBooks = lazy(() => import('./pages/Learning/LearningBooks').then((m) => ({ default: m.LearningBooks })))
 const LearningCertificates = lazy(() => import('./pages/Learning/LearningCertificates').then((m) => ({ default: m.LearningCertificates })))
-const NotesLayout = lazy(() => import('./pages/Notes/NotesLayout').then((m) => ({ default: m.NotesLayout })))
-const NotesOverview = lazy(() => import('./pages/Notes/NotesOverview').then((m) => ({ default: m.NotesOverview })))
-const NotesPage = lazy(() => import('./pages/Notes/NotesPage').then((m) => ({ default: m.NotesPage })))
-const NotesArchive = lazy(() => import('./pages/Notes/NotesArchive').then((m) => ({ default: m.NotesArchive })))
 
 function RouteFallback() {
   return <div className="min-h-[60vh]" aria-hidden />
@@ -72,7 +67,6 @@ function App() {
         <ChartPeriodProvider>
         <LearningProvider key={dataScopeKey}>
         <PomodoroProvider>
-        <NotesProvider key={dataScopeKey}>
         <GlobalSearchProvider>
         <QuickAddProvider>
         <OnboardingProvider>
@@ -96,14 +90,7 @@ function App() {
         <Route path="/todo" element={<Todo />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/habits" element={<Habits />} />
-        <Route path="/notes" element={<NotesLayout />}>
-          <Route index element={<NotesOverview />} />
-          <Route path="inbox" element={<NotesPage type="inbox" />} />
-          <Route path="quick" element={<Navigate to="/notes/inbox" replace />} />
-          <Route path="ideas" element={<NotesPage type="idea" />} />
-          <Route path="references" element={<NotesPage type="reference" />} />
-          <Route path="archive" element={<NotesArchive />} />
-        </Route>
+        <Route path="/notes/*" element={<Navigate to="/todo" replace />} />
         <Route path="/learning" element={<LearningLayout />}>
           <Route index element={<LearningOverview />} />
           <Route path="hours" element={<LearningTime />} />
@@ -121,7 +108,6 @@ function App() {
         </OnboardingProvider>
         </QuickAddProvider>
         </GlobalSearchProvider>
-        </NotesProvider>
         </PomodoroProvider>
         </LearningProvider>
         </ChartPeriodProvider>

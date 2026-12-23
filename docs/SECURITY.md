@@ -58,6 +58,7 @@ ENCRYPTION_KEY=<node -e "console.log(require('crypto').randomBytes(32).toString(
 ### Sensitive data
 
 - AES-256-GCM (`ENCRYPTION_ENABLED=true`) for:
+  - To-do: task text
   - Notes: content, title, reference source
   - Finance (text): transaction names, income sources, account names, adjustment descriptions
 - Financial amounts remain numeric (DB sorting/filtering)
@@ -66,7 +67,7 @@ ENCRYPTION_KEY=<node -e "console.log(require('crypto').randomBytes(32).toString(
 
 - Zod on all API routes
 - Text field length limits
-- Link ownership: todo ↔ event ↔ note, learning session ↔ course/project/book
+- Link ownership: learning session ↔ course/project/book
 - URL sanitization (`http`/`https` only) in notes and learning
 
 ### Frontend

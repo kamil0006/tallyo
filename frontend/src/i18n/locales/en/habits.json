@@ -4,6 +4,20 @@
     "subtitleDemo": "Sample data",
     "subtitleNormal": "Track your habits and reach your goals"
   },
+  "today": {
+    "heading": "Today",
+    "restHeading": "Not planned for today",
+    "nothingPlanned": "Nothing planned for today",
+    "allDone": "All done for today",
+    "remaining_one": "{{count}} habit left",
+    "remaining_other": "{{count}} habits left",
+    "weekProgress": "{{done}}/{{target}} this wk",
+    "monthProgress": "{{done}}/{{target}} this mo",
+    "streakTitle": "Current streak",
+    "markAria": "Mark as done today: {{name}}",
+    "unmarkAria": "Unmark for today: {{name}}",
+    "openEntryAria": "Open today's entry: {{name}}"
+  },
   "checkInStatus": {
     "done": "Done",
     "missed": "Missed",
@@ -17,10 +31,10 @@
       "monthly": "X times a month"
     },
     "noDays": "no days",
-    "planDaily": "Plan: daily",
-    "planWeekdays": "Plan: {{days}}",
-    "planWeekly": "Plan: {{count}}× weekly",
-    "planMonthly": "Plan: {{count}}× monthly"
+    "planDaily": "daily",
+    "planWeekdays": "{{days}}",
+    "planWeekly": "{{count}}× weekly",
+    "planMonthly": "{{count}}× monthly"
   },
   "accents": {
     "green": "Green",
@@ -48,35 +62,24 @@
     "cardTitle": "Habits",
     "activeTab": "Active ({{count}})",
     "archivedTab": "Archived ({{count}})",
-    "archivedHint": "Archived habits are view-only, you can restore them.",
     "collapseAria": "Collapse habit details",
-    "expandAria": "Expand details: chart and streak record",
-    "collapseTitle": "Collapse details",
-    "expandTitle": "Details: chart and longest streak",
-    "dailyTargetLabel": "Goal: {{value}} {{unit}}/day",
+    "expandAria": "Expand habit details",
+    "dailyTargetLabel": "goal {{value}} {{unit}}/day",
     "archivedAtLabel": "Archived: {{date}}",
-    "streakLabel": "Streak: {{days}}",
     "restoreButton": "Restore",
-    "restoreTitle": "Restore habit",
     "deletePermanentTitle": "Delete permanently",
     "editTitle": "Edit",
-    "archiveTitle": "Archive habit",
-    "lastNDaysLabel": "Last {{count}} days",
-    "tapDayHint": "Tap a day",
-    "clickDayHint": "Click a day to mark completion",
+    "archiveTitle": "Archive",
     "gridAriaLabel": "Marking habit days",
-    "sliderSrLabel": "Slide right to see older days (current window on the left of the slider)",
-    "sliderTitle": "Right — older days; left — last 10 days",
-    "scrollHint": "Swipe left to see older days",
     "stats30dLabel": "30 days",
-    "avgValueLabel": "avg.\u00a0{{value}}{{unit}}",
     "addHabitButton": "Add habit",
     "emptyArchived": "No archived habits.",
-    "emptyActive": "You don't have any active habits yet."
+    "emptyActive": "You don't have any active habits yet.",
+    "archiveHeading": "Archive"
   },
   "detail": {
-    "recordStreak": "Streak record: {{days}}",
-    "trendLabel": "30-day trend vs. the previous 30 days:",
+    "recordStreak": "Best streak",
+    "trendLabel": "Trend",
     "chartLabel": "Chart",
     "chartOption": {
       "d30": "Last 30 days",
@@ -97,17 +100,9 @@
       "seriesName": "Completion"
     },
     "monthCalendar": {
-      "summary": "Month calendar",
+      "summary": "Calendar",
       "monthLabel": "Month",
-      "realization": "Completion",
-      "missed": "Missed",
-      "skippedShort": "Excus.",
-      "planned": "Planned",
-      "noEntry": "no entry",
-      "legendDone": "Done",
-      "legendMissed": "Missed",
-      "legendSkipped": "Excused",
-      "legendEmpty": "No entry"
+      "noEntry": "no entry"
     },
     "weekday": {
       "sectionTitle": "Weekdays",
@@ -115,10 +110,11 @@
       "statsAriaLabel": "Average completion by weekday",
       "countTitle_one": "In history: {{count}} time on {{day}}",
       "countTitle_other": "In history: {{count}} times on {{day}}"
-    }
+    },
+    "trendTitle": "Last 30 days vs. the previous 30",
+    "chartPeriodAria": "Chart range"
   },
   "dayEditor": {
-    "entryForDate": "Entry for {{date}}",
     "dayStatusLabel": "Day status",
     "valueLabel": "Value",
     "useTargetButton": "Use daily goal",
@@ -126,8 +122,7 @@
     "notePlaceholder": "e.g. energy, context, obstacles",
     "save": "Save",
     "removeDay": "Remove day",
-    "close": "Close",
-    "checkedFallback": "checked"
+    "close": "Close"
   },
   "form": {
     "nameLabel": "Name",
@@ -146,16 +141,13 @@
     "targetLabel": "Daily goal",
     "targetPlaceholder": "optional",
     "colorLabel": "Habit color",
-    "colorGroupAriaNew": "New habit color",
     "colorGroupAriaEdit": "Habit color",
     "submitAdd": "Add habit",
     "submitSave": "Save",
     "cancel": "Cancel",
     "closeAria": "Close",
-    "mobileNewTitle": "New habit",
-    "mobileNewSubtitle": "Add a habit to track",
-    "desktopNewTitle": "New habit",
-    "mobileEditTitle": "Edit habit"
+    "newTitle": "New habit",
+    "editTitle": "Edit habit"
   },
   "goalForm": {
     "nameLabel": "Name",
@@ -168,21 +160,13 @@
     "submitAdd": "Add goal",
     "cancel": "Cancel",
     "closeAria": "Close",
-    "mobileNewTitle": "New goal",
-    "mobileNewSubtitle": "Set a goal to track progress",
-    "desktopNewTitle": "New goal"
+    "newTitle": "New goal"
   },
   "goalsCard": {
     "cardTitle": "Goals",
     "activeTab": "Active ({{count}})",
     "completedTab": "Completed ({{count}})",
-    "nameLabel": "Name",
-    "targetLabel": "Goal",
-    "unitLabel": "Unit",
-    "unitPlaceholder": "e.g. km, zł, book",
-    "progressLabel": "Progress (current)",
     "save": "Save",
-    "cancel": "Cancel",
     "progressSummary": "{{current}} / {{target}}{{unit}}",
     "remainingSuffix": " · Remaining: {{remaining}}{{unit}}",
     "achievedSuffix": " · Goal reached!",

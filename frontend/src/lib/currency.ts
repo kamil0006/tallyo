@@ -59,7 +59,7 @@ export function formatNumberPl(value: number): string {
 /** "23 456,78 zł" with non-breaking spaces, so the amount never wraps mid-way. */
 export function formatPln(value: number, opts: { sign?: boolean } = {}): string {
   const sign = opts.sign && Math.round(value * 100) > 0 ? '+' : ''
-  return `${sign}${formatNumberPl(value)}${NBSP}zł`
+  return `${sign}${formatNumberPl(value).replace('-', '−')}${NBSP}zł`
 }
 
 /** Short number: "200 tys.", "1,3 mln". */
@@ -67,7 +67,7 @@ export function formatNumberCompactPl(value: number): string {
   return plnCompact.format(value).replace(/\s/g, NBSP)
 }
 
-/** Short form for chart axes: "200 tys. zł", "1,3 mln zł". */
-export function formatPlnCompact(value: number): string {
-  return `${formatNumberCompactPl(value)}${NBSP}zł`
+/** Part of a whole: "28%"; "<1%" instead of a misleading zero. */
+export function formatShare(share: number): string {
+  return share > 0 && share < 0.01 ? '<1%' : `${Math.round(share * 100)}%`
 }

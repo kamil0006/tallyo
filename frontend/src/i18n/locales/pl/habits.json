@@ -4,6 +4,22 @@
     "subtitleDemo": "Dane przykładowe",
     "subtitleNormal": "Śledź nawyki i realizuj cele"
   },
+  "today": {
+    "heading": "Na dziś",
+    "restHeading": "Dziś poza planem",
+    "nothingPlanned": "Na dziś nic w planie",
+    "allDone": "Wszystko na dziś zrobione",
+    "remaining_one": "Został {{count}} nawyk",
+    "remaining_few": "Zostały {{count}} nawyki",
+    "remaining_many": "Zostało {{count}} nawyków",
+    "remaining_other": "Zostało {{count}} nawyku",
+    "weekProgress": "{{done}}/{{target}} w tyg.",
+    "monthProgress": "{{done}}/{{target}} w mies.",
+    "streakTitle": "Obecna seria",
+    "markAria": "Oznacz jako zrobione dziś: {{name}}",
+    "unmarkAria": "Cofnij wykonanie dziś: {{name}}",
+    "openEntryAria": "Otwórz dzisiejszy wpis: {{name}}"
+  },
   "checkInStatus": {
     "done": "Zrobione",
     "missed": "Pominięte",
@@ -17,10 +33,10 @@
       "monthly": "X razy w miesiącu"
     },
     "noDays": "brak dni",
-    "planDaily": "Plan: codziennie",
-    "planWeekdays": "Plan: {{days}}",
-    "planWeekly": "Plan: {{count}}× tygodniowo",
-    "planMonthly": "Plan: {{count}}× miesięcznie"
+    "planDaily": "codziennie",
+    "planWeekdays": "{{days}}",
+    "planWeekly": "{{count}}× tygodniowo",
+    "planMonthly": "{{count}}× miesięcznie"
   },
   "accents": {
     "green": "Zieleń",
@@ -50,35 +66,24 @@
     "cardTitle": "Nawyki",
     "activeTab": "Aktywne ({{count}})",
     "archivedTab": "Archiwum ({{count}})",
-    "archivedHint": "Archiwalne nawyki są tylko do podglądu, możesz je przywrócić.",
     "collapseAria": "Zwiń szczegóły nawyku",
-    "expandAria": "Rozwiń szczegóły: wykres i rekord serii",
-    "collapseTitle": "Zwiń szczegóły",
-    "expandTitle": "Szczegóły: wykres i najdłuższa seria",
-    "dailyTargetLabel": "Cel: {{value}} {{unit}}/dzień",
+    "expandAria": "Rozwiń szczegóły nawyku",
+    "dailyTargetLabel": "cel {{value}} {{unit}}/dzień",
     "archivedAtLabel": "Zarchiwizowano: {{date}}",
-    "streakLabel": "Seria: {{days}}",
     "restoreButton": "Przywróć",
-    "restoreTitle": "Przywróć nawyk",
     "deletePermanentTitle": "Usuń na stałe",
     "editTitle": "Edytuj",
-    "archiveTitle": "Archiwizuj nawyk",
-    "lastNDaysLabel": "Ostatnie {{count}} dni",
-    "tapDayHint": "Dotknij dzień",
-    "clickDayHint": "Kliknij dzień, aby oznaczyć wykonanie",
+    "archiveTitle": "Archiwizuj",
     "gridAriaLabel": "Zaznaczanie dni nawyku",
-    "sliderSrLabel": "Przesuń w prawo, by zobaczyć starsze dni (bieżące okno po lewej stronie suwaka)",
-    "sliderTitle": "W prawo — starsze dni; w lewo — ostatnie 10 dni",
-    "scrollHint": "Przesuń w lewo, by zobaczyć starsze dni",
     "stats30dLabel": "30 dni",
-    "avgValueLabel": "śr.\u00a0{{value}}{{unit}}",
     "addHabitButton": "Dodaj nawyk",
     "emptyArchived": "Brak zarchiwizowanych nawyków.",
-    "emptyActive": "Nie masz jeszcze aktywnych nawyków."
+    "emptyActive": "Nie masz jeszcze aktywnych nawyków.",
+    "archiveHeading": "Archiwum"
   },
   "detail": {
-    "recordStreak": "Rekord serii: {{days}}",
-    "trendLabel": "Trend 30 dni względem poprzednich 30 dni:",
+    "recordStreak": "Rekord serii",
+    "trendLabel": "Trend",
     "chartLabel": "Wykres",
     "chartOption": {
       "d30": "Ostatnie 30 dni",
@@ -99,30 +104,23 @@
       "seriesName": "Realizacja"
     },
     "monthCalendar": {
-      "summary": "Kalendarz miesiąca",
+      "summary": "Kalendarz",
       "monthLabel": "Miesiąc",
-      "realization": "Realizacja",
-      "missed": "Pominięte",
-      "skippedShort": "Uspraw.",
-      "planned": "Plan",
-      "noEntry": "brak wpisu",
-      "legendDone": "Zrobione",
-      "legendMissed": "Pominięte",
-      "legendSkipped": "Usprawiedliwione",
-      "legendEmpty": "Brak wpisu"
+      "noEntry": "brak wpisu"
     },
     "weekday": {
       "sectionTitle": "Dni tygodnia",
-      "bestPrefix": "najlepiej we {{day}}",
+      "bestPrefix": "najlepiej {{day}}",
       "statsAriaLabel": "Średnia realizacja wg dnia tygodnia",
-      "countTitle_one": "W historii: {{count}} raz w {{day}}",
-      "countTitle_few": "W historii: {{count}} razy w {{day}}",
-      "countTitle_many": "W historii: {{count}} razy w {{day}}",
-      "countTitle_other": "W historii: {{count}} razy w {{day}}"
-    }
+      "countTitle_one": "W historii: {{count}} raz {{day}}",
+      "countTitle_few": "W historii: {{count}} razy {{day}}",
+      "countTitle_many": "W historii: {{count}} razy {{day}}",
+      "countTitle_other": "W historii: {{count}} razy {{day}}"
+    },
+    "trendTitle": "Ostatnie 30 dni względem poprzednich 30",
+    "chartPeriodAria": "Zakres wykresu"
   },
   "dayEditor": {
-    "entryForDate": "Wpis dla dnia {{date}}",
     "dayStatusLabel": "Status dnia",
     "valueLabel": "Wartość",
     "useTargetButton": "Użyj celu dziennego",
@@ -130,8 +128,7 @@
     "notePlaceholder": "np. energia, kontekst, przeszkody",
     "save": "Zapisz",
     "removeDay": "Usuń dzień",
-    "close": "Zamknij",
-    "checkedFallback": "zaznaczone"
+    "close": "Zamknij"
   },
   "form": {
     "nameLabel": "Nazwa",
@@ -150,16 +147,13 @@
     "targetLabel": "Cel dziennie",
     "targetPlaceholder": "opcjonalnie",
     "colorLabel": "Kolor nawyku",
-    "colorGroupAriaNew": "Kolor nowego nawyku",
     "colorGroupAriaEdit": "Kolor nawyku",
     "submitAdd": "Dodaj nawyk",
     "submitSave": "Zapisz",
     "cancel": "Anuluj",
     "closeAria": "Zamknij",
-    "mobileNewTitle": "Nowy nawyk",
-    "mobileNewSubtitle": "Dodaj nawyk do śledzenia",
-    "desktopNewTitle": "Nowy nawyk",
-    "mobileEditTitle": "Edytuj nawyk"
+    "newTitle": "Nowy nawyk",
+    "editTitle": "Edytuj nawyk"
   },
   "goalForm": {
     "nameLabel": "Nazwa",
@@ -172,21 +166,13 @@
     "submitAdd": "Dodaj cel",
     "cancel": "Anuluj",
     "closeAria": "Zamknij",
-    "mobileNewTitle": "Nowy cel",
-    "mobileNewSubtitle": "Ustaw cel do śledzenia postępu",
-    "desktopNewTitle": "Nowy cel"
+    "newTitle": "Nowy cel"
   },
   "goalsCard": {
     "cardTitle": "Cele",
     "activeTab": "Aktywne ({{count}})",
     "completedTab": "Ukończone ({{count}})",
-    "nameLabel": "Nazwa",
-    "targetLabel": "Cel",
-    "unitLabel": "Jednostka",
-    "unitPlaceholder": "np. km, zł, książka",
-    "progressLabel": "Postęp (obecnie)",
     "save": "Zapisz",
-    "cancel": "Anuluj",
     "progressSummary": "{{current}} / {{target}}{{unit}}",
     "remainingSuffix": " · Zostało: {{remaining}}{{unit}}",
     "achievedSuffix": " · Cel osiągnięty!",

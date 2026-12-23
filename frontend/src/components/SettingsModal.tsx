@@ -207,6 +207,8 @@ export function SettingsModal() {
             </div>
           )}
         </section>
+
+        <p className="mt-6 text-sm text-(--text-muted)">{t('version', { version: __APP_VERSION__ })}</p>
       </ModalShell>
 
       <ConfirmDialog

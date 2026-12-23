@@ -1,10 +1,5 @@
 export { SkeletonPulse, SkeletonText, SkeletonCardShell, SkeletonRow, SkeletonChart } from './SkeletonPrimitives'
 export {
-  DashboardSkeleton,
-  FinanceListPageSkeleton,
-  OverviewSkeleton,
-  TransactionsPageSkeleton,
-  AnalyticsPageSkeleton,
-  NetWorthPageSkeleton,
+  FinancePageSkeleton,
   SimplePageSkeleton,
 } from './PageSkeletons'

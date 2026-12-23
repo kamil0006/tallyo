@@ -4,7 +4,7 @@ import { useQuickAdd } from '../context/QuickAddContext'
 
 /**
  * Global shortcuts (after login):
- * Ctrl/⌘+K palette · Ctrl+E expense · Ctrl+I income · Ctrl+Shift+Y quick note · Ctrl+Shift+L to-do
+ * Ctrl/⌘+K palette · Ctrl+E expense · Ctrl+I income · Ctrl+Shift+L to-do
  */
 export function GlobalKeyboardShortcuts() {
   const { toggle, close: closeSearch, isOpen: searchOpen } = useGlobalSearch()
@@ -12,9 +12,6 @@ export function GlobalKeyboardShortcuts() {
     transactionType,
     openTransaction,
     closeTransaction,
-    quickNoteOpen,
-    openQuickNote,
-    closeQuickNote,
     quickTodoOpen,
     openQuickTodo,
     closeQuickTodo,
@@ -29,9 +26,6 @@ export function GlobalKeyboardShortcuts() {
         if (transactionType) {
           e.preventDefault()
           closeTransaction()
-        } else if (quickNoteOpen) {
-          e.preventDefault()
-          closeQuickNote()
         } else if (quickTodoOpen) {
           e.preventDefault()
           closeQuickTodo()
@@ -64,14 +58,6 @@ export function GlobalKeyboardShortcuts() {
         return
       }
 
-      // Ctrl+N / ⌥N is often captured by the OS or browser — stable choice: Ctrl+Shift+Y
-      if (key === 'y' && e.shiftKey && !e.altKey) {
-        e.preventDefault()
-        closeSearch()
-        openQuickNote()
-        return
-      }
-
       if (key === 'l' && e.shiftKey && !e.altKey) {
         e.preventDefault()
         closeSearch()
@@ -89,10 +75,7 @@ export function GlobalKeyboardShortcuts() {
     transactionType,
     openTransaction,
     closeTransaction,
-    quickNoteOpen,
     quickTodoOpen,
-    openQuickNote,
-    closeQuickNote,
     openQuickTodo,
     closeQuickTodo,
   ])

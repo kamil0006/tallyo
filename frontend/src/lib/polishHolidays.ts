@@ -12,6 +12,7 @@ export type HolidayNameKey =
   | 'assumptionOfMary'
   | 'allSaintsDay'
   | 'independenceDay'
+  | 'christmasEve'
   | 'christmasDay1'
   | 'christmasDay2'
   | 'easter'
@@ -47,6 +48,8 @@ export function getPolishHolidays(year: number, t: (key: string) => string): Rec
     [8, 15, 'assumptionOfMary'],
     [11, 1, 'allSaintsDay'],
     [11, 11, 'independenceDay'],
+    // A public holiday since 2025.
+    ...(year >= 2025 ? [[12, 24, 'christmasEve'] as [number, number, HolidayNameKey]] : []),
     [12, 25, 'christmasDay1'],
     [12, 26, 'christmasDay2'],
   ]

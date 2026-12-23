@@ -83,9 +83,12 @@ export const netWorthAdjustmentBackupSchema = z.object({
   createdAt: dateVal,
 })
 
+/** Room for a whole former note (content up to 50 000 characters, title, link and tags). */
+export const TODO_TEXT_MAX = 56_000
+
 export const todoBackupSchema = z.object({
   id,
-  text: z.string().min(1).max(2000),
+  text: z.string().min(1).max(TODO_TEXT_MAX),
   done: z.boolean(),
   createdAt: dateVal,
   dueDate: nullableDate.optional(),
@@ -93,8 +96,6 @@ export const todoBackupSchema = z.object({
   priority: z.enum(['low', 'medium', 'high']),
   category: z.string().max(48),
   archivedAt: nullableDate.optional(),
-  noteId: z.string().max(64).nullable().optional(),
-  linkedEventId: z.string().max(64).nullable().optional(),
 })
 
 export const eventBackupSchema = z.object({
@@ -105,7 +106,6 @@ export const eventBackupSchema = z.object({
   category: z.string().max(100).nullable().optional(),
   color: z.string().max(20).nullable().optional(),
   notes: z.string().max(5000).nullable().optional(),
-  linkedTodoId: z.string().max(64).nullable().optional(),
   createdAt: dateVal,
 })
 

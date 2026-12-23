@@ -1,175 +1,186 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { motion, AnimatePresence } from 'framer-motion'
-import { useOnboardingMotion } from '../lib/modalMotion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
-  X,
-  ChevronLeft,
-  ChevronRight,
-  LayoutDashboard,
-  Wallet,
-  Calendar as CalendarIcon,
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
   CheckSquare,
-
+  Clock,
+  Flag,
+  Plus,
+  Receipt,
+  Repeat,
+  Search,
   Target,
-
-  Sparkles,
+  TrendingUp,
+  Wallet,
+  X,
+  type LucideIcon,
 } from 'lucide-react'
 import { useOnboarding } from '../context/OnboardingContext'
+import { useQuickAdd } from '../context/QuickAddContext'
+import { useEscapeKey } from '../hooks/useEscapeKey'
+import { ModalShell } from './ModalShell'
+import { learningPrimaryBtnClass, learningSecondaryBtnClass } from './learning/learningFormClasses'
 
-const STEP_ICONS_AND_PATHS = [
-  { icon: Sparkles, path: '/dashboard' },
-  { icon: LayoutDashboard, path: '/dashboard' },
-  { icon: Wallet, path: '/finances' },
-  { icon: CalendarIcon, path: '/calendar' },
-  { icon: Target, path: '/habits' },
-  { icon: CheckSquare, path: '/dashboard' },
+type StepId = 'welcome' | 'finances' | 'tasks' | 'growth' | 'start'
+
+/** Texts are in onboarding.json under the same ids: a title, a lead and one entry per icon. */
+const STEPS: { id: StepId; icons: LucideIcon[]; route?: string }[] = [
+  { id: 'welcome', icons: [Wallet, CheckSquare, Target] },
+  { id: 'finances', icons: [Receipt, Repeat, TrendingUp], route: '/finances' },
+  { id: 'tasks', icons: [Plus, CheckSquare, CalendarDays], route: '/todo' },
+  { id: 'growth', icons: [Target, Flag, Clock], route: '/habits' },
+  { id: 'start', icons: [] },
 ]
 
-export function Onboarding() {
+const START_ROW_CLASS =
+  'flex min-h-12 w-full items-center gap-3 rounded-lg border border-(--border) px-4 text-left text-(--text-primary) transition-colors hover:bg-(--bg-card-hover)'
+
+function Tour({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('onboarding')
-  const { isOpen, close } = useOnboarding()
-  const { overlay, stepCard } = useOnboardingMotion()
   const navigate = useNavigate()
-  const [step, setStep] = useState(0)
+  const { openTransaction, openQuickTodo } = useQuickAdd()
+  const reduceMotion = useReducedMotion()
+  const [index, setIndex] = useState(0)
+  useEscapeKey(onClose)
 
-  const stepsText = t('steps', { returnObjects: true }) as { title: string; desc: string }[]
-  const STEPS = useMemo(
-    () =>
-      STEP_ICONS_AND_PATHS.map(({ icon, path }, i) => ({
-        icon,
-        path,
-        title: stepsText[i].title,
-        desc: stepsText[i].desc,
-      })),
-    [stepsText]
-  )
+  const step = STEPS[index]
+  const isLast = index === STEPS.length - 1
+  const points = step.icons.length > 0 ? (t(`${step.id}.points`, { returnObjects: true }) as string[]) : []
 
-  useEffect(() => {
-    if (isOpen) setStep(0)
-  }, [isOpen])
-
-  useEffect(() => {
-    // Navigate off STEP_ICONS_AND_PATHS (a stable module-level constant), not the
-    // translated STEPS — t()'s returned array isn't guaranteed referentially
-    // stable across renders, and depending on it here caused a navigate/render loop.
-    const path = STEP_ICONS_AND_PATHS[step]?.path
-    if (isOpen && path) {
-      navigate(path)
-    }
-  }, [isOpen, step, navigate])
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
-    }
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown)
-      return () => window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isOpen, close])
-
-  const handleDismiss = useCallback(() => close(), [close])
-
-  const handleNext = () => {
-    if (step < STEPS.length - 1) {
-      setStep((s) => s + 1)
-    } else {
-      handleDismiss()
-    }
+  const leaveFor = (action: () => void) => () => {
+    onClose()
+    action()
   }
+  const starters: { key: string; icon: LucideIcon; run: () => void }[] = [
+    { key: 'expense', icon: Receipt, run: () => openTransaction('expense') },
+    { key: 'task', icon: CheckSquare, run: openQuickTodo },
+    { key: 'habit', icon: Target, run: () => navigate('/habits') },
+    { key: 'learning', icon: BookOpen, run: () => navigate('/learning') },
+  ]
 
-  const handlePrev = () => {
-    if (step > 0) setStep((s) => s - 1)
-  }
-
-  const current = STEPS[step]
-  const Icon = current.icon
-  const isFirst = step === 0
-  const isLast = step === STEPS.length - 1
-
-  const modalContent = (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          key="onboarding-shell"
-          {...overlay}
-          className="fixed inset-0 z-9998 flex items-start justify-center px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 lg:items-start lg:justify-start lg:pl-68 lg:pr-6 lg:pt-10"
-          onClick={handleDismiss}
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-1 gap-1.5" role="group" aria-label={t('progressAria')}>
+          {STEPS.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={t(`${s.id}.title`)}
+              aria-current={i === index ? 'step' : undefined}
+              className="flex-1 py-4"
+            >
+              <span
+                className={`block h-1 rounded-full transition-colors ${i <= index ? 'bg-(--accent)' : 'bg-(--border)'}`}
+              />
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="-mr-2 shrink-0 rounded-lg p-3 text-(--text-muted) transition-colors hover:bg-(--bg-card-hover) hover:text-(--text-primary)"
+          aria-label={t('closeAria')}
         >
-          <motion.div
-            key={step}
-            {...stepCard}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg rounded-xl border border-(--border) bg-(--bg-card) p-5 shadow-xl sm:p-6 lg:max-w-md"
-          >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Same height on every step, so the buttons stay under the cursor. */}
+      <motion.div
+        key={step.id}
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2 }}
+        className="min-h-[22rem] pt-3 sm:min-h-[22rem]"
+        aria-live="polite"
+      >
+        <h2 className="text-2xl font-semibold text-(--text-primary)">{t(`${step.id}.title`)}</h2>
+        <p className="mt-2 leading-relaxed text-(--text-muted)">{t(`${step.id}.lead`)}</p>
+
+        {points.length > 0 && (
+          <ul className="mt-6 space-y-4">
+            {points.map((point, i) => {
+              const Icon = step.icons[i]
+              return (
+                <li key={point} className="flex gap-3.5 leading-relaxed text-(--text-primary)">
+                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-(--accent)" aria-hidden />
+                  {point}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        {step.route && (
           <button
-            onClick={handleDismiss}
-            className="absolute top-4 right-4 p-1.5 rounded-lg text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-dark) transition-colors"
-            aria-label={t('closeAria')}
+            type="button"
+            onClick={leaveFor(() => navigate(step.route!))}
+            className="mt-4 flex min-h-11 items-center gap-1.5 text-sm text-(--accent) hover:underline"
           >
-            <X className="w-5 h-5" />
+            {t(`${step.id}.open`)}
+            <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
+        )}
 
-          <div className="flex flex-col items-center text-center pt-2">
-            <div className="mb-4 grid size-14 place-items-center rounded-xl border border-(--accent)/40 bg-(--accent)/15">
-              <Icon className="size-7 shrink-0 text-(--accent) [stroke-linecap:round] [stroke-linejoin:round]" aria-hidden />
-            </div>
-            <h2 className="text-xl font-bold text-(--text-primary) font-display tracking-wider">
-              {current.title}
-            </h2>
-            <p className="text-base text-(--text-muted) mt-3 leading-relaxed">
-              {current.desc}
-            </p>
-          </div>
-
-          <div className="mt-8 grid grid-cols-2 grid-rows-[auto_auto] gap-x-2 gap-y-3 sm:grid-cols-[1fr_auto_1fr] sm:grid-rows-1 sm:items-center sm:gap-x-3">
-            <div className="col-start-1 row-start-1 flex min-w-0 justify-start self-center">
-              <button
-                type="button"
-                onClick={handlePrev}
-                disabled={isFirst}
-                className={`flex min-w-0 max-w-full items-center gap-1 rounded-lg px-3 py-2.5 text-sm font-display transition-colors sm:gap-1.5 sm:px-4 sm:text-base ${
-                  isFirst
-                    ? 'cursor-not-allowed text-(--text-muted)/50'
-                    : 'border border-(--border) text-(--text-muted) hover:bg-(--accent)/10 hover:text-(--accent)'
-                }`}
-              >
-                <ChevronLeft className="h-4 w-4 shrink-0" />
-                <span className="truncate">{t('back')}</span>
-              </button>
-            </div>
-
-            <div className="col-start-2 row-start-1 flex min-w-0 justify-end self-center sm:col-start-3">
-              <button
-                type="button"
-                onClick={handleNext}
-                className="flex min-w-0 max-w-full items-center justify-center gap-1 rounded-lg border border-(--accent)/40 bg-(--accent)/20 px-3 py-2.5 text-sm font-display text-(--accent) transition-colors hover:bg-(--accent)/30 sm:gap-1.5 sm:px-5 sm:text-base"
-              >
-                <span className="truncate">{isLast ? t('finish') : t('next')}</span>
-                <ChevronRight className="h-4 w-4 shrink-0" />
-              </button>
-            </div>
-
-            <div className="col-span-2 row-start-2 flex flex-wrap justify-center gap-1.5 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:max-w-none">
-              {STEPS.map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-2 w-2 shrink-0 rounded-full transition-colors ${
-                    i === step ? 'bg-(--accent)' : 'bg-(--border)'
-                  }`}
-                  aria-hidden
-                />
+        {isLast && (
+          <>
+            <div className="mt-6 grid gap-2 sm:grid-cols-2">
+              {starters.map(({ key, icon: Icon, run }) => (
+                <button key={key} type="button" onClick={leaveFor(run)} className={START_ROW_CLASS}>
+                  <Icon className="h-5 w-5 shrink-0 text-(--accent)" aria-hidden />
+                  {t(`start.${key}`)}
+                </button>
               ))}
             </div>
-          </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  )
+            <p className="mt-6 flex gap-3.5 text-sm leading-relaxed text-(--text-muted)">
+              <Search className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {t('start.searchHint')}
+            </p>
+          </>
+        )}
+      </motion.div>
 
-  return createPortal(modalContent, document.body)
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={index === 0 ? onClose : () => setIndex(index - 1)}
+          className={learningSecondaryBtnClass}
+        >
+          {index === 0 ? t('skip') : t('back')}
+        </button>
+        <button
+          type="button"
+          onClick={isLast ? onClose : () => setIndex(index + 1)}
+          className={`${learningPrimaryBtnClass} min-w-28`}
+        >
+          {isLast ? t('finish') : t('next')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Short tour, shown on the first visit and from the help button. */
+export function Onboarding() {
+  const { isOpen, close } = useOnboarding()
+  return (
+    <ModalShell
+      isOpen={isOpen}
+      onClose={close}
+      maxWidth="max-w-lg"
+      padding="px-5 pt-1 pb-5 sm:px-7 sm:pt-3 sm:pb-7"
+      zBackdrop={9998}
+      zPanel={9999}
+      backdropKey="onboarding-backdrop"
+      panelKey="onboarding-panel"
+    >
+      <Tour onClose={close} />
+    </ModalShell>
+  )
 }

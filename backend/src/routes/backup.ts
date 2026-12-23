@@ -72,7 +72,7 @@ backupRouter.get('/export', async (req, res) => {
         ...a,
         description: decryptFieldNullable(a.description),
       })),
-      todos,
+      todos: todos.map((t) => ({ ...t, text: decryptField(t.text) })),
       events,
       habits,
       habitCheckIns,
@@ -196,7 +196,7 @@ backupRouter.post('/import', async (req, res) => {
         }
         if (data.todos.length) {
           await tx.todo.createMany({
-            data: data.todos.map((t) => ({ ...t, userId })) as Prisma.TodoCreateManyInput[],
+            data: data.todos.map((t) => ({ ...t, text: encryptField(t.text), userId })) as Prisma.TodoCreateManyInput[],
           })
         }
         if (data.events.length) {

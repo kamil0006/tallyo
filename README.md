@@ -2,9 +2,9 @@
 
 # Tallyo
 
-Personal dashboard for everyday life: **finances**, **productivity** (to-do, calendar, habits, goals), **learning**, and **notes**. Gaming / cyberpunk UI — built for real daily use, not a static mock-up.
+Personal dashboard for everyday life: **finances**, **productivity** (to-do, calendar, habits, goals), and **learning**. Gaming / cyberpunk UI — built for real daily use, not a static mock-up.
 
-**Status:** **v1.0.0 — ready MVP.** A complete, daily-usable build with finances, productivity, learning, and notes working end-to-end. **UI is Polish-first**; broader English UI is planned. Docs are bilingual where it matters.
+**Status:** **v1.0.0 — ready MVP.** A complete, daily-usable build with finances, productivity, and learning working end-to-end. **UI is Polish-first**; broader English UI is planned. Docs are bilingual where it matters.
 
 ---
 
@@ -23,13 +23,12 @@ This repo is suitable for **public GitHub** as a **showcase**. A **private produ
 
 ## Features (high level)
 
-- **Dashboard** — overview, quick stats, optional AI weekly report (opt-in, off by default)
+- **Dashboard** — today's tasks, habits and events, goals, and the month's finances
 - **Finances** — transactions, income/expense, categories, recurring costs, net worth, analytics, card/cash payment method
-- **To-do** — tabs, priorities, due date/time, natural-language shortcuts, links to notes/events
-- **Calendar** — events, optional link to a to-do
+- **To-do** — tasks with details, priorities, due date/time, natural-language shortcuts
+- **Calendar** — events, plus tasks that have a due date
 - **Habits & goals** — tracking, charts, measurable habits
 - **Learning** — sessions, courses, projects, books, certificates, Pomodoro-style timer
-- **Notes** — inbox, ideas, references, archive, markdown-oriented UX
 - **Cross-cutting** — global search, quick add, PWA-friendly frontend
 
 ---
@@ -39,7 +38,7 @@ This repo is suitable for **public GitHub** as a **showcase**. A **private produ
 | Area | Demo (`VITE_DEMO_MODE=true`) | Logged-in (backend enabled) |
 |------|------------------------------|-----------------------------|
 | Finances, to-do, calendar, habits, goals | Sample / in-memory demo providers | **PostgreSQL** via Express API |
-| Notes, learning | Demo seed data | **PostgreSQL** via Express API |
+| Learning | Demo seed data | **PostgreSQL** via Express API |
 | Auth session | N/A (no login) | **httpOnly cookies** (not JWT in `localStorage`) |
 
 Run **`npx prisma migrate dev`** (or `migrate deploy` in production) after pulling schema changes.

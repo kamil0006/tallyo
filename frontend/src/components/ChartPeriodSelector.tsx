@@ -1,24 +1,29 @@
 import { useTranslation } from 'react-i18next'
 import { useChartPeriod, type ChartPeriodType } from '../context/ChartPeriodContext'
 import { useMonth } from '../context/MonthContext'
-
-const currentYear = new Date().getFullYear()
+import { usePeriodOptions } from '../hooks/usePeriodOptions'
+import type { Quarter } from '../lib/periodOptions'
+import { PeriodDropdown } from './PeriodDropdown'
 
 const selectClass =
   'min-h-[40px] shrink-0 cursor-pointer rounded-lg border border-(--border) bg-(--bg-card) px-3 py-2 font-display text-sm tracking-wide text-(--text-primary) transition-colors focus:border-(--accent) focus:outline-none'
 
 interface ChartPeriodSelectorProps {
+  /** Oldest year to choose from. */
+  firstYear: number
   /** Uniform bar, e.g. "Period:", before the toggles */
   leadingLabel?: string
 }
 
-export function ChartPeriodSelector({ leadingLabel }: ChartPeriodSelectorProps = {}) {
+export function ChartPeriodSelector({ firstYear, leadingLabel }: ChartPeriodSelectorProps) {
   const { t } = useTranslation('common')
   const ctx = useChartPeriod()
   const monthCtx = useMonth()
+  const { months, quarters, years } = usePeriodOptions(firstYear, ctx?.period.year ?? Infinity)
   if (!ctx) return null
 
-  const { periodType, period, setPeriodType, setMonth, setQuarter, setYear, monthOptions, quarterOptions, yearOptions } = ctx
+  const { periodType, period, setPeriodType, setMonth, setQuarter, setYear } = ctx
+  const monthNames = t('months', { returnObjects: true }) as string[]
 
   const handleTypeChange = (next: ChartPeriodType) => {
     if (next === 'month' && monthCtx) {
@@ -47,53 +52,43 @@ export function ChartPeriodSelector({ leadingLabel }: ChartPeriodSelectorProps =
         <option value="year">{t('periodYear')}</option>
       </select>
 
-      {periodType === 'month' ? (
-        <>
-          <label htmlFor="chart-period-month" className="sr-only">
-            {t('choosePeriodMonth')}
-          </label>
-          <select
-            id="chart-period-month"
-            value={`${period.type === 'month' ? period.month : 0}-${period.type === 'month' ? period.year : 0}`}
-            onChange={(e) => {
-              const [m, y] = e.target.value.split('-').map(Number)
-              setMonth(m, y)
-              monthCtx?.setSelectedMonth(m)
-              monthCtx?.setSelectedYear(y)
-            }}
-            className={`${selectClass} min-w-[130px]`}
-          >
-            {monthOptions.map((opt) => (
-              <option key={`${opt.month}-${opt.year}`} value={`${opt.month}-${opt.year}`}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </>
-      ) : periodType === 'quarter' ? (
-        <>
-          <label htmlFor="chart-period-quarter" className="sr-only">
-            {t('choosePeriodQuarter')}
-          </label>
-          <select
-            id="chart-period-quarter"
-            value={`Q${period.type === 'quarter' ? period.quarter : 1}-${period.type === 'quarter' ? period.year : 0}`}
-            onChange={(e) => {
-              const val = e.target.value
-              const q = parseInt(val.slice(1, 2), 10) as 1 | 2 | 3 | 4
-              const y = parseInt(val.slice(3), 10)
-              setQuarter(q, y)
-              monthCtx?.setSelectedYear(y)
-            }}
-            className={`${selectClass} min-w-[110px]`}
-          >
-            {quarterOptions.map((opt) => (
-              <option key={`Q${opt.quarter}-${opt.year}`} value={`Q${opt.quarter}-${opt.year}`}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </>
+      {period.type === 'month' ? (
+        <PeriodDropdown
+          id="chart-period-month"
+          label={t('choosePeriodMonth')}
+          options={months.map(({ month, year }) => ({
+            key: `${month}-${year}`,
+            year,
+            short: monthNames[month],
+            label: `${monthNames[month]} ${year}`,
+          }))}
+          value={`${period.month}-${period.year}`}
+          onChange={(key) => {
+            const [m, y] = key.split('-').map(Number)
+            setMonth(m, y)
+            monthCtx?.setSelectedMonth(m)
+            monthCtx?.setSelectedYear(y)
+          }}
+          className={`${selectClass} min-w-[130px] !justify-between`}
+        />
+      ) : period.type === 'quarter' ? (
+        <PeriodDropdown
+          id="chart-period-quarter"
+          label={t('choosePeriodQuarter')}
+          options={quarters.map(({ quarter, year }) => ({
+            key: `${quarter}-${year}`,
+            year,
+            short: `Q${quarter}`,
+            label: `Q${quarter} ${year}`,
+          }))}
+          value={`${period.quarter}-${period.year}`}
+          onChange={(key) => {
+            const [q, y] = key.split('-').map(Number)
+            setQuarter(q as Quarter, y)
+          }}
+          columns={4}
+          className={`${selectClass} min-w-[110px] !justify-between`}
+        />
       ) : (
         <>
           <label htmlFor="chart-period-year" className="sr-only">
@@ -101,17 +96,13 @@ export function ChartPeriodSelector({ leadingLabel }: ChartPeriodSelectorProps =
           </label>
           <select
             id="chart-period-year"
-            value={period.type === 'year' ? period.year : currentYear}
-            onChange={(e) => {
-              const y = parseInt(e.target.value, 10)
-              setYear(y)
-              monthCtx?.setSelectedYear(y)
-            }}
+            value={period.year}
+            onChange={(e) => setYear(Number(e.target.value))}
             className={`${selectClass} min-w-[90px]`}
           >
-            {yearOptions.map((opt) => (
-              <option key={opt.year} value={opt.year}>
-                {opt.label}
+            {years.map((year) => (
+              <option key={year} value={year}>
+                {year}
               </option>
             ))}
           </select>

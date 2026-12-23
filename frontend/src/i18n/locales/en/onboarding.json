@@ -1,32 +1,56 @@
 {
-  "closeAria": "Close",
+  "closeAria": "Close the tour",
+  "progressAria": "Tour steps",
+  "skip": "Skip",
   "back": "Back",
   "next": "Next",
   "finish": "Finish",
-  "steps": [
-    {
-      "title": "Welcome to Tallyo",
-      "desc": "Your control center for managing life – finances, organization and growth in one place."
-    },
-    {
-      "title": "Dashboard",
-      "desc": "An overview of your finances, expenses, income and activity. All the key data on one screen."
-    },
-    {
-      "title": "Finances",
-      "desc": "Expenses, income, recurring costs and net worth. Full control over your budget."
-    },
-    {
-      "title": "Organization",
-      "desc": "A calendar with events, to-do lists and notes – quick notes, ideas and references."
-    },
-    {
-      "title": "Growth",
-      "desc": "Habits, goals, learning (courses, books, projects) – track your progress."
-    },
-    {
-      "title": "Ready?",
-      "desc": "Start with the Dashboard or use search (Ctrl+K) to quickly find any section."
-    }
-  ]
+  "welcome": {
+    "title": "Welcome to Tallyo",
+    "lead": "Money, tasks and growth in one place. Here is where everything is, in a minute.",
+    "points": [
+      "Finances: expenses, income and savings.",
+      "Organization: a to-do list and a calendar.",
+      "Growth: habits, goals and learning."
+    ]
+  },
+  "finances": {
+    "title": "Finances",
+    "lead": "Record what you spend and earn to see where the money goes.",
+    "points": [
+      "Every expense has a category, so charts show your biggest costs right away.",
+      "Enter rent and subscriptions once as recurring costs.",
+      "Net worth adds up all your accounts to show what you have in total."
+    ],
+    "open": "Open Finances"
+  },
+  "tasks": {
+    "title": "Tasks and calendar",
+    "lead": "Type a task in one sentence and the app reads the due date from it.",
+    "points": [
+      "Try: “Send the report tomorrow 14:30 #work !”",
+      "Keep notes, links and steps in the task details.",
+      "Tasks with a due date appear in the calendar next to your events."
+    ],
+    "open": "Open To-do"
+  },
+  "growth": {
+    "title": "Habits and learning",
+    "lead": "Small steps you can see week by week.",
+    "points": [
+      "Tick off habits in one click and follow your streak.",
+      "Set a goal, such as 12 books a year, and log your progress.",
+      "Start the study timer. It saves the session when it ends."
+    ],
+    "open": "Open Habits"
+  },
+  "start": {
+    "title": "Where will you start?",
+    "lead": "Pick one thing, or close this window and look around.",
+    "expense": "Add an expense",
+    "task": "Add a task",
+    "habit": "Create a habit",
+    "learning": "Start learning",
+    "searchHint": "Search finds sections, tasks and events. You can reopen this tour with the question mark button in the menu."
+  }
 }

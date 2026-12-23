@@ -1,779 +1,381 @@
-import { useMemo, useRef, useState, useCallback, useEffect } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence } from 'framer-motion'
-import { Pencil, Plus, Receipt, SlidersHorizontal, StickyNote, Trash2 } from 'lucide-react'
-import { Card } from '../../components/Card'
-import { EmptyState } from '../../components/EmptyState'
-import { TransactionModal } from '../../components/TransactionModal'
-import { TransactionNoteModal } from '../../components/TransactionNoteModal'
-import { MonthSelector } from '../../components/MonthSelector'
+import { Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import {
+  FinanceRow,
+  financeCardClass,
+  financeIconBtnClass,
+  financeListClass,
+} from '../../components/finance/FinanceRow'
+import { FinanceToolbar } from '../../components/finance/FinanceToolbar'
+import { MonthPicker } from '../../components/finance/PeriodPicker'
+import { TransactionForm } from '../../components/finance/TransactionForm'
+import { dayHeading, shortDate, transactionAmount } from '../../components/finance/transactionText'
+import { ChoiceField, Field, TextField } from '../../components/learning/LearningFields'
+import {
+  learningChipClass,
+  learningFieldClass,
+  learningSecondaryBtnClass,
+} from '../../components/learning/learningFormClasses'
+import { useUndoDelete } from '../../components/learning/UndoToast'
+import { FinancePageSkeleton } from '../../components/skeletons'
 import { useAuth } from '../../context/AuthContext'
-import { useDemoData, DEMO_EXPENSES, DEMO_INCOME, DEMO_SCHEDULED_EXPENSES } from '../../context/DemoDataContext'
+import { useDemoData } from '../../context/DemoDataContext'
 import { useFinanceCategories } from '../../context/FinanceCategoriesContext'
 import { useMonth } from '../../context/MonthContext'
-import { expensesApi, incomeApi, scheduledExpensesApi } from '../../lib/api'
-import { useFinanceListsQuery } from '../../hooks/useFinanceListsQuery'
+import { useFinanceData } from '../../hooks/useFinanceData'
+import { useFinanceTransactionSubmit, type TransactionFormData } from '../../hooks/useFinanceTransactionSubmit'
 import { useFinanceUsesApi } from '../../hooks/useFinanceUsesApi'
 import { useTransactionsList, type Transaction } from '../../hooks/useTransactionsList'
-import { capitalizeFirstPl } from '../../lib/capitalizeFirst'
-import { EXPENSE_CATEGORY_NONE, EXPENSE_CATEGORY_DISPLAY_NONE } from '../../lib/expenseCategoryConstants'
+import { expensesApi, incomeApi, scheduledExpensesApi } from '../../lib/api'
+import { EXPENSE_CATEGORY_NONE } from '../../lib/expenseCategoryConstants'
+import { parseAmount } from '../../lib/financeSummary'
 import { invalidateFinanceQueries } from '../../lib/invalidateFinanceQueries'
-import { useFinanceTransactionSubmit, type TransactionFormData } from '../../hooks/useFinanceTransactionSubmit'
-import { TransactionsPageSkeleton } from '../../components/skeletons'
-import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { ModalShell } from '../../components/ModalShell'
-import { PaymentMethodBadge } from '../../components/finance/PaymentMethodPicker'
-import { useUndoDelete } from '../../components/learning/UndoToast'
 import type { PaymentMethod } from '../../lib/paymentMethod'
-import { formatCurrencyAmount, type Currency, formatPln } from '../../lib/currency'
+import { matchesSearch } from '../../lib/searchText'
 
 type SortBy = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc'
+type PaymentFilter = 'all' | PaymentMethod | 'unset'
 
-function formatTxDate(iso: string, locale: string) {
-  const [y, m, d] = iso.split('-').map(Number)
-  if (!y || !m || !d) return iso
-  return new Date(y, m - 1, d).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
-}
+const keyOf = (tx: Transaction) => `${tx.type}:${tx.id}`
 
 export function Transactions() {
-  const { t, i18n } = useTranslation('finances')
+  const { t } = useTranslation('finances')
   const { user } = useAuth()
-  const useApiFinance = useFinanceUsesApi()
-  const queryClient = useQueryClient()
   const userId = user?.id ?? ''
-  const demoData = useDemoData()
-  const { categories: finCats, getColor, getLabel, addCategory, deleteCategory } = useFinanceCategories()
+  const useApi = useFinanceUsesApi()
+  const queryClient = useQueryClient()
+  const demo = useDemoData()
+  const { getColor, getLabel } = useFinanceCategories()
   const monthCtx = useMonth()
-  const {
-    expenses: qExpenses,
-    income: qIncome,
-    scheduledExpenses: qScheduled,
-    isLoading: financeLoading,
-  } = useFinanceListsQuery()
-  const { submit: submitTransaction, submitUpdate } = useFinanceTransactionSubmit()
-  const [showForm, setShowForm] = useState(false)
-  const [formType, setFormType] = useState<'income' | 'expense'>('expense')
-  const [editingTx, setEditingTx] = useState<Transaction | null>(null)
-  const [searchText, setSearchText] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState<string>('all')
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState<'all' | PaymentMethod | 'unset'>('all')
+  const { lists, loading } = useFinanceData()
+  const { submitUpdate } = useFinanceTransactionSubmit()
+
+  const [editing, setEditing] = useState<Transaction | null>(null)
+  const [search, setSearch] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [category, setCategory] = useState('all')
+  const [payment, setPayment] = useState<PaymentFilter>('all')
   const [amountMin, setAmountMin] = useState('')
   const [amountMax, setAmountMax] = useState('')
   const [sortBy, setSortBy] = useState<SortBy>('date_desc')
-  const [filtersOpen, setFiltersOpen] = useState(false)
-  const [deleteConfirmTx, setDeleteConfirmTx] = useState<Transaction | null>(null)
-  const [noteTx, setNoteTx] = useState<Transaction | null>(null)
-  const loading = useApiFinance ? financeLoading : false
-  const pendingDeleteRef = useRef<Record<string, Transaction>>({})
 
-  const selectedMonth = monthCtx?.selectedMonth ?? new Date().getMonth()
-  const selectedYear = monthCtx?.selectedYear ?? new Date().getFullYear()
-
-  const effectiveExpenses = useApiFinance ? qExpenses : (demoData?.expenses ?? DEMO_EXPENSES)
-  const effectiveScheduled = useApiFinance ? qScheduled : (demoData?.scheduledExpenses ?? DEMO_SCHEDULED_EXPENSES)
-  const effectiveIncome = useApiFinance ? qIncome : (demoData?.income ?? DEMO_INCOME)
-
-  const {
-    filteredTransactions,
-    setFilter,
-    tabFilter,
-    typeFilter,
-    drillCategory,
-    dateRange,
-    clearDrilldown,
-    periodLabel,
-  } = useTransactionsList({
-    effectiveExpenses,
-    effectiveScheduled,
-    effectiveIncome,
-    selectedMonth,
-    selectedYear,
+  const { filteredTransactions, setFilter, tabFilter, drillCategory, dateRange, clearDrilldown } = useTransactionsList({
+    effectiveExpenses: lists.expenses,
+    effectiveScheduled: lists.scheduled,
+    effectiveIncome: lists.income,
+    selectedMonth: monthCtx?.selectedMonth ?? new Date().getMonth(),
+    selectedYear: monthCtx?.selectedYear ?? new Date().getFullYear(),
     loading,
     monthCtx,
   })
 
-  const categoriesForModal = finCats.map((c) => ({
-    id: c.id,
-    name: c.name,
-    label: c.label,
-    color: c.color,
-  }))
+  const viaApi = async (request: Promise<unknown>) => {
+    await request
+    await invalidateFinanceQueries(queryClient, userId)
+  }
 
+  // The row is gone from the list by the time the delete is final, so it is kept here.
+  const deletedRef = useRef<Record<string, Transaction>>({})
   const commitDelete = async (key: string) => {
-    const tx = pendingDeleteRef.current[key]
+    const tx = deletedRef.current[key]
     if (!tx) return
+    delete deletedRef.current[key]
     if (tx.type === 'income') {
-      if (!useApiFinance && demoData) demoData.deleteIncome(tx.id)
-      else {
-        await incomeApi.delete(tx.id)
-        await invalidateFinanceQueries(queryClient, userId)
-      }
+      if (useApi) await viaApi(incomeApi.delete(tx.id))
+      else demo?.deleteIncome(tx.id)
     } else if (tx.isScheduled && tx.scheduledId) {
       // Removes only this payment; the recurring cost itself is ended on the Recurring page.
-      if (!useApiFinance && demoData) demoData.skipScheduledOccurrence(tx.scheduledId, tx.date)
-      else {
-        await scheduledExpensesApi.skipOccurrence(tx.scheduledId, tx.date)
-        await invalidateFinanceQueries(queryClient, userId)
-      }
-    } else if (!useApiFinance && demoData) demoData.deleteExpense(tx.id)
-    else {
-      await expensesApi.delete(tx.id)
-      await invalidateFinanceQueries(queryClient, userId)
+      if (useApi) await viaApi(scheduledExpensesApi.skipOccurrence(tx.scheduledId, tx.date))
+      else demo?.skipScheduledOccurrence(tx.scheduledId, tx.date)
+    } else if (useApi) await viaApi(expensesApi.delete(tx.id))
+    else demo?.deleteExpense(tx.id)
+  }
+  const { pendingId, toast, scheduleDelete } = useUndoDelete<{ id: string }>((key) => void commitDelete(key))
+
+  const requestDelete = (tx: Transaction) => {
+    deletedRef.current[keyOf(tx)] = tx
+    scheduleDelete({ id: keyOf(tx) }, tx.name)
+  }
+
+  const saveEdit = async (tx: Transaction, data: TransactionFormData) => {
+    if (!tx.isScheduled || !tx.scheduledId) return submitUpdate(tx.type, tx.id, data)
+    // Only this payment changes: it becomes a regular expense and the recurring cost stops generating that date.
+    const payload = {
+      name: data.name,
+      amount: data.amount,
+      category: data.category ?? EXPENSE_CATEGORY_NONE,
+      date: data.date,
+      paymentMethod: data.paymentMethod,
+      note: data.note ?? null,
     }
-    delete pendingDeleteRef.current[key]
-  }
-
-  const { pendingId, toast, scheduleDelete } = useUndoDelete<{ id: string }>((key) => {
-    void commitDelete(key)
-  })
-
-  const handleCreate = async (data: TransactionFormData) => {
-    await submitTransaction(formType, data)
-    setShowForm(false)
-  }
-
-  const handleModalSubmit = async (data: TransactionFormData) => {
-    if (!editingTx) {
-      await handleCreate(data)
-      return
+    if (useApi) {
+      return viaApi(scheduledExpensesApi.editOccurrence(tx.scheduledId, { ...payload, occurrenceDate: tx.date }))
     }
-    try {
-      if (
-        editingTx.type === 'expense' &&
-        editingTx.isScheduled &&
-        editingTx.scheduledId
-      ) {
-        // Only this payment changes: it becomes a regular expense and the recurring cost stops
-        // generating that date. The recurring cost's amount for other months is edited on the Recurring tab.
-        const payment = {
-          name: data.name,
-          amount: data.amount,
-          category: data.category ?? EXPENSE_CATEGORY_NONE,
-          date: data.date,
-          paymentMethod: data.paymentMethod,
-          note: data.note ?? null,
-        }
-        if (!useApiFinance && demoData) {
-          demoData.skipScheduledOccurrence(editingTx.scheduledId, editingTx.date)
-          demoData.addExpense(payment)
-        } else {
-          await scheduledExpensesApi.editOccurrence(editingTx.scheduledId, {
-            ...payment,
-            occurrenceDate: editingTx.date,
-          })
-          await invalidateFinanceQueries(queryClient, userId)
-        }
-      } else {
-        await submitUpdate(editingTx.type, editingTx.id, data)
-      }
-    } catch (err) {
-      console.error(err)
-      throw err instanceof Error ? err : new Error(t('transactions.updateError'))
-    }
-    setShowForm(false)
-    setEditingTx(null)
+    demo?.skipScheduledOccurrence(tx.scheduledId, tx.date)
+    demo?.addExpense(payload)
   }
 
-  const handleEdit = (tx: Transaction) => {
-    setEditingTx(tx)
-    setFormType(tx.type)
-    setShowForm(true)
-  }
-
-  const handleSaveNote = async (tx: Transaction, note: string) => {
-    const noteValue = note.trim() ? note.trim() : null
-    if (tx.type === 'expense' && tx.isScheduled && tx.scheduledId) {
-      if (!useApiFinance && demoData) demoData.updateScheduledExpense(tx.scheduledId, { note: noteValue })
-      else {
-        await scheduledExpensesApi.update(tx.scheduledId, { note: noteValue })
-        await invalidateFinanceQueries(queryClient, userId)
-      }
-    } else if (tx.type === 'income') {
-      if (!useApiFinance && demoData) demoData.updateIncome(tx.id, { note: noteValue })
-      else {
-        await incomeApi.update(tx.id, { note: noteValue })
-        await invalidateFinanceQueries(queryClient, userId)
-      }
-    } else if (!useApiFinance && demoData) {
-      demoData.updateExpense(tx.id, { note: noteValue })
-    } else {
-      await expensesApi.update(tx.id, { note: noteValue })
-      await invalidateFinanceQueries(queryClient, userId)
-    }
-  }
-
-  const handleDeleteRequest = (tx: Transaction) => {
-    setDeleteConfirmTx(tx)
-  }
-
-  const runConfirmedDelete = () => {
-    const tx = deleteConfirmTx
-    setDeleteConfirmTx(null)
-    if (!tx) return
-    const key = `${tx.type}:${tx.id}`
-    pendingDeleteRef.current[key] = tx
-    scheduleDelete({ id: key }, tx.name)
-  }
-
-  const categoryFilterLabel = useCallback(
-    (cat: string) => {
-      if (cat === 'all') return t('transactions.allCategories')
-      if (cat === EXPENSE_CATEGORY_NONE) return t('transactions.noCategory')
-      return getLabel(cat)
-    },
-    [getLabel, t]
+  const categories = useMemo(
+    () =>
+      [...new Set(filteredTransactions.map((tx) => tx.category))].sort((a, b) =>
+        a === EXPENSE_CATEGORY_NONE ? -1 : b === EXPENSE_CATEGORY_NONE ? 1 : a.localeCompare(b, 'pl')
+      ),
+    [filteredTransactions]
   )
-
-  const categoryOptions = useMemo(() => {
-    const fromTx = new Set(filteredTransactions.map((tx) => tx.category))
-    const activeNames = new Set(finCats.map((c) => c.name))
-    const filtered = Array.from(fromTx).filter(
-      (c) => c === EXPENSE_CATEGORY_NONE || activeNames.has(c)
-    )
-    const sorted = filtered.sort((a, b) => {
-      if (a === EXPENSE_CATEGORY_NONE && b !== EXPENSE_CATEGORY_NONE) return -1
-      if (b === EXPENSE_CATEGORY_NONE && a !== EXPENSE_CATEGORY_NONE) return 1
-      return a.localeCompare(b)
-    })
-    return ['all', ...sorted]
-  }, [filteredTransactions, finCats])
-
   useEffect(() => {
-    if (categoryFilter !== 'all' && !categoryOptions.includes(categoryFilter)) {
-      setCategoryFilter('all')
-    }
-  }, [categoryFilter, categoryOptions])
+    if (category !== 'all' && !categories.includes(category)) setCategory('all')
+  }, [category, categories])
 
-  const filteredAndSortedTransactions = useMemo(() => {
-    const minVal = amountMin ? Number(amountMin) : null
-    const maxVal = amountMax ? Number(amountMax) : null
+  const visible = useMemo(() => {
+    const min = parseAmount(amountMin)
+    const max = parseAmount(amountMax)
     return filteredTransactions
-      .filter((tx) => `${tx.type}:${tx.id}` !== pendingId)
-      .filter((tx) => (searchText.trim() ? tx.name.toLowerCase().includes(searchText.toLowerCase().trim()) : true))
-      .filter((tx) => (categoryFilter === 'all' ? true : tx.category === categoryFilter))
       .filter((tx) => {
-        if (paymentMethodFilter === 'all') return true
-        if (paymentMethodFilter === 'unset') return !tx.paymentMethod
-        return tx.paymentMethod === paymentMethodFilter
-      })
-      .filter((tx) => {
-        const abs = Math.abs(tx.amount)
-        if (minVal != null && !Number.isNaN(minVal) && abs < minVal) return false
-        if (maxVal != null && !Number.isNaN(maxVal) && abs > maxVal) return false
-        return true
+        const amount = Math.abs(tx.amount)
+        return (
+          keyOf(tx) !== pendingId &&
+          (!search.trim() || matchesSearch(`${tx.name} ${tx.note ?? ''}`, search.trim())) &&
+          (category === 'all' || tx.category === category) &&
+          (payment === 'all' || (payment === 'unset' ? !tx.paymentMethod : tx.paymentMethod === payment)) &&
+          (min === null || amount >= min) &&
+          (max === null || amount <= max)
+        )
       })
       .sort((a, b) => {
         if (sortBy === 'date_asc') return a.date.localeCompare(b.date)
         if (sortBy === 'date_desc') return b.date.localeCompare(a.date)
-        if (sortBy === 'amount_asc') return Math.abs(a.amount) - Math.abs(b.amount)
-        return Math.abs(b.amount) - Math.abs(a.amount)
+        const difference = Math.abs(a.amount) - Math.abs(b.amount)
+        return sortBy === 'amount_asc' ? difference : -difference
       })
-  }, [filteredTransactions, pendingId, searchText, categoryFilter, paymentMethodFilter, amountMin, amountMax, sortBy])
+  }, [filteredTransactions, pendingId, search, category, payment, amountMin, amountMax, sortBy])
 
-  // Filter controls — shown inline on desktop and in a bottom sheet on phones.
-  const searchInput = (
-    <input
-      type="search"
-      value={searchText}
-      onChange={(e) => setSearchText(e.target.value)}
-      placeholder={t('transactions.searchPlaceholder')}
-      className="min-h-11 min-w-0 w-full rounded-lg border border-(--border) bg-(--bg-dark) px-3 py-2 text-base text-(--text-primary)"
-    />
-  )
-  const amountMinInput = (
-    <input
-      type="number"
-      min="0"
-      value={amountMin}
-      onChange={(e) => setAmountMin(e.target.value)}
-      placeholder={t('transactions.amountFrom')}
-      className="no-spinners min-h-11 min-w-0 w-full rounded-lg border border-(--border) bg-(--bg-dark) px-3 py-2 text-base text-(--text-primary)"
-    />
-  )
-  const amountMaxInput = (
-    <input
-      type="number"
-      min="0"
-      value={amountMax}
-      onChange={(e) => setAmountMax(e.target.value)}
-      placeholder={t('transactions.amountTo')}
-      className="no-spinners min-h-11 min-w-0 w-full rounded-lg border border-(--border) bg-(--bg-dark) px-3 py-2 text-base text-(--text-primary)"
-    />
-  )
-  const categorySelect = (
-    <select
-      value={categoryFilter}
-      onChange={(e) => setCategoryFilter(e.target.value)}
-      className="min-h-11 min-w-0 w-full rounded-lg border border-(--border) bg-(--bg-dark) px-3 py-2 text-base text-(--text-primary)"
-      aria-label={t('transactions.categoryFilterAria')}
-    >
-      {categoryOptions.map((cat) => (
-        <option key={cat === EXPENSE_CATEGORY_NONE ? '__none__' : cat} value={cat}>
-          {categoryFilterLabel(cat)}
-        </option>
-      ))}
-    </select>
-  )
-  const paymentSelect = (
-    <select
-      value={paymentMethodFilter}
-      onChange={(e) => setPaymentMethodFilter(e.target.value as typeof paymentMethodFilter)}
-      className="min-h-11 min-w-0 w-full rounded-lg border border-(--border) bg-(--bg-dark) px-3 py-2 text-base text-(--text-primary)"
-      aria-label={t('transactions.paymentFilterAria')}
-    >
-      <option value="all">{t('transactions.allPayments')}</option>
-      <option value="card">{t('transactions.card')}</option>
-      <option value="cash">{t('transactions.cash')}</option>
-      <option value="unset">{t('transactions.unmarked')}</option>
-    </select>
-  )
-  const sortSelect = (
-    <select
-      value={sortBy}
-      onChange={(e) => setSortBy(e.target.value as SortBy)}
-      className="min-h-11 min-w-0 w-full rounded-lg border border-(--border) bg-(--bg-dark) px-3 py-2 text-base text-(--text-primary) focus:border-(--accent)/50 focus:outline-none"
-      aria-label={t('transactions.sortAria')}
-    >
-      <option value="date_desc">{t('transactions.sortDateDesc')}</option>
-      <option value="date_asc">{t('transactions.sortDateAsc')}</option>
-      <option value="amount_desc">{t('transactions.sortAmountDesc')}</option>
-      <option value="amount_asc">{t('transactions.sortAmountAsc')}</option>
-    </select>
-  )
-  const activeFilterCount =
-    (amountMin ? 1 : 0) +
-    (amountMax ? 1 : 0) +
-    (categoryFilter !== 'all' ? 1 : 0) +
-    (paymentMethodFilter !== 'all' ? 1 : 0) +
-    (sortBy !== 'date_desc' ? 1 : 0)
+  if (loading) return <FinancePageSkeleton />
+
+  const activeFilters = [category !== 'all', payment !== 'all', !!amountMin || !!amountMax, sortBy !== 'date_desc']
+  const filterCount = activeFilters.filter(Boolean).length
   const clearFilters = () => {
+    setCategory('all')
+    setPayment('all')
     setAmountMin('')
     setAmountMax('')
-    setCategoryFilter('all')
-    setPaymentMethodFilter('all')
     setSortBy('date_desc')
   }
 
-  if (loading) return <TransactionsPageSkeleton />
+  const byDate = sortBy.startsWith('date')
+  const groups: { key: string; title: string | null; rows: Transaction[] }[] = []
+  for (const tx of visible) {
+    const key = byDate ? tx.date : 'all'
+    const last = groups[groups.length - 1]
+    if (last?.key === key) last.rows.push(tx)
+    else groups.push({ key, title: byDate ? dayHeading(tx.date, t) : null, rows: [tx] })
+  }
+
+  const editTitle = (tx: Transaction) =>
+    tx.type === 'income'
+      ? t('transactions.editIncome')
+      : tx.isScheduled
+        ? t('transactions.editPayment')
+        : t('transactions.editExpense')
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="w-full min-w-0 sm:w-auto">
-          {dateRange ? (
-            <p className="text-base text-(--text-muted)">
-              {t('transactions.period')} <span className="text-(--text-primary)">{periodLabel}</span>
-            </p>
-          ) : (
-            <MonthSelector />
-          )}
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => {
-              setEditingTx(null)
-              setFormType('income')
-              setShowForm(true)
-            }}
-            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-(--tx-income)/35 bg-(--tx-income)/15 px-3 font-display text-sm tracking-wide text-(--tx-income) transition-colors hover:bg-(--tx-income)/22 sm:flex-none sm:px-4"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('transactions.addIncome')}</span>
-          </button>
-          <button
-            onClick={() => {
-              setEditingTx(null)
-              setFormType('expense')
-              setShowForm(true)
-            }}
-            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-(--tx-expense)/35 bg-(--tx-expense)/15 px-3 font-display text-sm tracking-wide text-(--tx-expense) transition-colors hover:bg-(--tx-expense)/22 sm:flex-none sm:px-4"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('transactions.addExpense')}</span>
-          </button>
-        </div>
-      </div>
+      <FinanceToolbar>
+        {dateRange ? (
+          <p className="font-medium text-(--text-primary)">
+            {shortDate(dateRange.from)} – {shortDate(dateRange.to)}
+          </p>
+        ) : (
+          <MonthPicker />
+        )}
+      </FinanceToolbar>
 
-      <Card className="max-md:p-4">
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
-          <h3 className="text-base font-semibold text-(--text-primary) font-display tracking-wide">{t('transactions.title')}</h3>
-          {(drillCategory || dateRange) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {drillCategory && (
-                <span className="rounded-lg border border-(--accent)/40 bg-(--accent)/10 px-2.5 py-1 text-sm text-(--accent)">
-                  {getLabel(drillCategory)}
-                </span>
-              )}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-0 flex-1 max-sm:basis-full">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label={t('transactions.search')}
+              placeholder={t('transactions.search')}
+              className={`${learningFieldClass} min-h-11 pl-9`}
+            />
+          </div>
+          <div role="group" aria-label={t('transactions.type')} className="flex gap-2 max-sm:flex-1">
+            {(['all', 'expense', 'income'] as const).map((type) => (
               <button
+                key={type}
                 type="button"
-                onClick={clearDrilldown}
-                className="rounded-lg border border-(--border) px-2.5 py-1 text-sm text-(--text-muted) transition-colors hover:text-(--text-primary)"
+                aria-pressed={tabFilter === type}
+                disabled={!!drillCategory}
+                onClick={() => setFilter(type)}
+                className={`${learningChipClass(tabFilter === type)} min-h-11 disabled:opacity-50 max-sm:flex-1 max-sm:px-1`}
               >
-                {t('transactions.clearFilter')}
+                {type === 'all'
+                  ? t('transactions.all')
+                  : type === 'income'
+                    ? t('overview.income')
+                    : t('overview.expenses')}
               </button>
-            </div>
-          )}
-        </div>
-
-        <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-theme">
-          {(['all', 'income', 'expense'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`shrink-0 rounded-lg border px-3 py-2 text-sm transition-colors ${
-                tabFilter === f
-                  ? f === 'income'
-                    ? 'border-(--tx-income)/40 bg-(--tx-income)/18 text-(--tx-income)'
-                    : f === 'expense'
-                      ? 'border-(--tx-expense)/40 bg-(--tx-expense)/18 text-(--tx-expense)'
-                      : 'border-(--accent)/40 bg-(--accent)/20 text-(--accent)'
-                  : 'border-(--border) bg-(--bg-dark) text-(--text-muted) hover:text-(--text-primary)'
-              }`}
-            >
-              {f === 'all' ? t('transactions.filterAll') : f === 'income' ? t('overview.income') : t('overview.expenses')}
-            </button>
-          ))}
-        </div>
-
-        {/* Phones: search + a "Filters" button; the rest of the filters live in a bottom sheet. */}
-        <div className="mb-4 flex gap-2 md:hidden">
-          <div className="min-w-0 flex-1">{searchInput}</div>
+            ))}
+          </div>
           <button
             type="button"
-            onClick={() => setFiltersOpen(true)}
-            className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-base transition-colors ${
-              activeFilterCount > 0
-                ? 'border-(--accent)/50 bg-(--accent)/15 text-(--accent)'
-                : 'border-(--border) bg-(--bg-dark) text-(--text-muted)'
-            }`}
-            aria-label={t('transactions.filtersAria')}
+            aria-expanded={filtersOpen}
+            aria-label={
+              filterCount > 0 ? t('transactions.filtersActive', { count: filterCount }) : t('transactions.filters')
+            }
+            onClick={() => setFiltersOpen((v) => !v)}
+            className={`${learningChipClass(filterCount > 0)} flex min-h-11 items-center gap-2`}
           >
-            <SlidersHorizontal className="h-4 w-4" />
-            {t('transactions.filters')}
-            {activeFilterCount > 0 && (
-              <span className="grid min-w-5 place-items-center rounded-full bg-(--accent) px-1.5 text-xs font-semibold text-(--bg-dark)">
-                {activeFilterCount}
-              </span>
-            )}
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            <span className="max-sm:hidden">{t('transactions.filters')}</span>
+            {filterCount > 0 && <span className="tabular-nums">{filterCount}</span>}
           </button>
         </div>
 
-        <div className="mb-4 hidden space-y-2 md:block">
-          <div className="grid grid-cols-3 gap-2">
-            {searchInput}
-            {amountMinInput}
-            {amountMaxInput}
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {categorySelect}
-            {paymentSelect}
-            {sortSelect}
-          </div>
-        </div>
-
-        <p className="mb-3 text-sm text-(--text-muted) md:hidden">
-          {t('transactions.itemsCount', { count: filteredAndSortedTransactions.length })}
-        </p>
-
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="border-b border-(--border)">
-                <th className="pb-3 pl-3 text-base text-(--text-muted)">{t('transactions.colDate')}</th>
-                <th className="pb-3 text-base text-(--text-muted)">{t('transactions.colName')}</th>
-                <th className="pb-3 pr-10 text-base text-(--text-muted)">{t('transactions.colCategory')}</th>
-                <th className="pb-3 text-base text-(--text-muted)">{t('transactions.colPayment')}</th>
-                <th className="pb-3 text-base text-(--text-muted) text-right">{t('transactions.colAmount')}</th>
-                <th className="pb-3 pr-2 w-20" />
-              </tr>
-            </thead>
-            <tbody key={`${selectedMonth}-${selectedYear}-desktop`}>
-              {filteredAndSortedTransactions.map((tx) => {
-                const catLabel = getLabel(tx.category)
-                const showCategoryPill = catLabel !== EXPENSE_CATEGORY_DISPLAY_NONE
-                const color = showCategoryPill ? getColor(tx.category) : '#6b6b8a'
-                return (
-                  <tr
-                    key={`${tx.type}-${tx.id}`}
-                    className="border-b border-(--border)/50 transition-colors even:bg-white/[0.035] hover:bg-white/[0.07]"
+        {filtersOpen && (
+          <div className={`${financeCardClass} space-y-4`}>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="max-sm:col-span-2">
+                <Field label={t('category.label')}>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className={`${learningFieldClass} min-h-11`}
                   >
-                    <td className="py-3 pl-3 pr-4 text-base whitespace-nowrap tabular-nums text-(--text-primary)" title={tx.date}>
-                      {formatTxDate(tx.date, i18n.language === 'pl' ? 'pl-PL' : 'en-US')}
-                    </td>
-                    <td className="w-full py-3 pr-4 text-base font-medium text-(--text-primary) [overflow-wrap:anywhere]">{capitalizeFirstPl(tx.name)}</td>
-                    <td className="py-3 pr-10 whitespace-nowrap">
-                      {showCategoryPill ? (
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-sm"
-                          style={{ backgroundColor: `${color}25`, color }}
-                        >
-                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                          {catLabel}
-                        </span>
-                      ) : (
-                        <span className="text-sm text-(--text-muted) tabular-nums">{EXPENSE_CATEGORY_DISPLAY_NONE}</span>
-                      )}
-                    </td>
-                    <td className="py-3 whitespace-nowrap">
-                      <PaymentMethodBadge method={tx.paymentMethod} />
-                    </td>
-                    <td
-                      className={`py-3 pl-4 text-right text-base font-medium tabular-nums whitespace-nowrap ${
-                        tx.amount >= 0 ? 'text-(--tx-income)' : 'text-(--tx-expense)'
-                      }`}
-                    >
-                      {tx.amount >= 0 ? '+' : ''}
-                      {formatPln(tx.amount)}
-                      {tx.currency && tx.currency !== 'PLN' && tx.originalAmount != null && (
-                        <span className="ml-1.5 text-sm font-normal text-(--text-muted)">
-                          ({formatCurrencyAmount(tx.originalAmount, tx.currency as Currency)})
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => setNoteTx(tx)}
-                        className="p-2 text-(--text-muted) transition-colors hover:text-(--accent)"
-                        title={t('transactions.viewNote')}
-                      >
-                        <StickyNote className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(tx)}
-                        className="p-2 text-(--text-muted) transition-colors hover:text-(--accent)"
-                        title={tx.isScheduled ? t('transactions.editRecurringPayment') : t('common:edit')}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRequest(tx)}
-                        className="p-2 text-(--text-muted) transition-colors hover:text-red-400"
-                        title={t('common:delete')}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                    <option value="all">{t('transactions.allCategories')}</option>
+                    {categories.map((c) => (
+                      <option key={c || 'none'} value={c}>
+                        {c ? getLabel(c) : t('category.none')}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <div className="max-sm:col-span-2">
+                <Field label={t('transactions.sort')}>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortBy)}
+                    className={`${learningFieldClass} min-h-11`}
+                  >
+                    <option value="date_desc">{t('transactions.sortDateDesc')}</option>
+                    <option value="date_asc">{t('transactions.sortDateAsc')}</option>
+                    <option value="amount_desc">{t('transactions.sortAmountDesc')}</option>
+                    <option value="amount_asc">{t('transactions.sortAmountAsc')}</option>
+                  </select>
+                </Field>
+              </div>
+              <TextField
+                label={t('transactions.amountFrom')}
+                value={amountMin}
+                onChange={setAmountMin}
+                inputMode="decimal"
+              />
+              <TextField
+                label={t('transactions.amountTo')}
+                value={amountMax}
+                onChange={setAmountMax}
+                inputMode="decimal"
+              />
+            </div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <ChoiceField<PaymentFilter>
+                label={t('form.payment')}
+                value={payment}
+                onChange={setPayment}
+                options={[
+                  { value: 'all', label: t('transactions.anyPayment') },
+                  { value: 'card', label: t('payment.card') },
+                  { value: 'cash', label: t('payment.cash') },
+                  { value: 'unset', label: t('payment.unset') },
+                ]}
+              />
+              {filterCount > 0 && (
+                <button type="button" onClick={clearFilters} className={learningSecondaryBtnClass}>
+                  {t('transactions.clearFilters')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
-        <div className="space-y-3 md:hidden">
-          {filteredAndSortedTransactions.map((tx) => {
-            const catLabel = getLabel(tx.category)
-            const showCategoryPill = catLabel !== EXPENSE_CATEGORY_DISPLAY_NONE
-            const color = showCategoryPill ? getColor(tx.category) : '#6b6b8a'
-            return (
-              <article
-                key={`${tx.type}-${tx.id}-mobile`}
-                className="rounded-lg border border-(--border)/80 bg-(--bg-card)/25 p-3.5 even:bg-white/[0.035]"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-base font-semibold leading-snug text-(--text-primary) [overflow-wrap:anywhere]">
-                      {capitalizeFirstPl(tx.name)}
-                    </p>
-                    <p className="mt-0.5 text-sm text-(--text-muted)">{formatTxDate(tx.date, i18n.language === 'pl' ? 'pl-PL' : 'en-US')}</p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p
-                      className={`text-base font-semibold tabular-nums ${
-                        tx.amount >= 0 ? 'text-(--tx-income)' : 'text-(--tx-expense)'
-                      }`}
-                    >
-                      {tx.amount >= 0 ? '+' : ''}
-                      {formatPln(tx.amount)}
-                    </p>
-                    {tx.currency && tx.currency !== 'PLN' && tx.originalAmount != null && (
-                      <p className="text-sm text-(--text-muted)">
-                        {formatCurrencyAmount(tx.originalAmount, tx.currency as Currency)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-(--border)/50 pt-2.5">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  {showCategoryPill ? (
-                    <span
-                      className="inline-flex max-w-full items-center gap-1.5 truncate rounded px-2 py-0.5 text-xs"
-                      style={{ backgroundColor: `${color}25`, color }}
-                    >
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                      {catLabel}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-(--text-muted)">{EXPENSE_CATEGORY_DISPLAY_NONE}</span>
-                  )}
-                  <PaymentMethodBadge method={tx.paymentMethod} />
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
+        {(drillCategory || dateRange) && (
+          <button
+            type="button"
+            onClick={clearDrilldown}
+            aria-label={t('transactions.clearDrilldown')}
+            className={`${learningChipClass(true)} flex min-h-11 items-center gap-2`}
+          >
+            {drillCategory ? getLabel(drillCategory) : t('transactions.wholePeriod')}
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        )}
+      </div>
+
+      {groups.length === 0 ? (
+        <p className={`${financeCardClass} text-(--text-muted)`}>
+          {filteredTransactions.length > 0 ? t('transactions.noMatches') : t('transactions.empty')}
+        </p>
+      ) : (
+        groups.map((group) => (
+          <section key={group.key}>
+            {group.title && (
+              <h2 className="mb-2 text-sm font-medium text-(--text-muted) first-letter:uppercase">{group.title}</h2>
+            )}
+            <ul className={financeListClass}>
+              {group.rows.map((tx) => (
+                <FinanceRow
+                  key={keyOf(tx)}
+                  marker={getColor(tx.category)}
+                  title={tx.name}
+                  meta={[
+                    !byDate && shortDate(tx.date),
+                    tx.category && getLabel(tx.category),
+                    tx.paymentMethod && t(`payment.${tx.paymentMethod}`),
+                    tx.isScheduled && t('transactions.recurring'),
+                  ]}
+                  note={tx.note}
+                  {...transactionAmount(tx)}
+                  onOpen={() => setEditing(tx)}
+                  actions={
                     <button
                       type="button"
-                      onClick={() => setNoteTx(tx)}
-                      className="rounded-lg p-2 text-(--text-muted) transition-colors hover:bg-(--bg-dark) hover:text-(--accent)"
-                      aria-label={t('transactions.viewNote')}
-                    >
-                      <StickyNote className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(tx)}
-                      className="rounded-lg p-2 text-(--text-muted) transition-colors hover:bg-(--bg-dark) hover:text-(--accent)"
-                      aria-label={tx.isScheduled ? t('transactions.editRecurringPayment') : t('common:edit')}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRequest(tx)}
-                      className="rounded-lg p-2 text-(--text-muted) transition-colors hover:bg-(--bg-dark) hover:text-red-400"
-                      aria-label={t('common:delete')}
+                      onClick={() => requestDelete(tx)}
+                      aria-label={t('form.deleteAria', { name: tx.name })}
+                      title={t('common:delete')}
+                      className={`${financeIconBtnClass} hover:text-(--danger)`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
-                  </div>
-                </div>
-              </article>
-            )
-          })}
-        </div>
+                  }
+                />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
 
-        {filteredAndSortedTransactions.length === 0 && (
-          <EmptyState
-            icon={Receipt}
-            title={t('transactions.emptyTitle')}
-            description={t('transactions.emptyDescription', {
-              period: periodLabel,
-              kind: drillCategory
-                ? t('transactions.emptyKindCategory', { category: getLabel(drillCategory) })
-                : typeFilter === 'income'
-                  ? t('overview.income').toLowerCase()
-                  : typeFilter === 'expense'
-                    ? t('overview.expenses').toLowerCase()
-                    : t('transactions.title').toLowerCase(),
-            })}
-            action={
-              <button
-                onClick={() => setShowForm(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--accent)/20 text-(--accent) border border-(--accent)/40 font-display hover:bg-(--accent)/30 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                {t('transactions.addTransaction')}
-              </button>
-            }
-          />
-        )}
-      </Card>
-
-      <TransactionModal
-        isOpen={showForm}
-        onClose={() => {
-          setShowForm(false)
-          setEditingTx(null)
-        }}
-        onSubmit={handleModalSubmit}
-        type={formType}
-        categories={categoriesForModal}
-        onAddCategory={addCategory}
-        onDeleteCategory={deleteCategory}
-        initialData={
-          editingTx
-            ? {
-                name: editingTx.name,
-                amount: Math.abs(editingTx.amount),
-                category: editingTx.category,
-                date: editingTx.date,
-                paymentMethod: editingTx.paymentMethod,
-                note: editingTx.note,
-              }
-            : null
-        }
-        submitLabel={editingTx ? t('transactions.saveChanges') : t('common:save')}
-        title={
-          editingTx
-            ? editingTx.type === 'income'
-              ? t('transactions.editIncome')
-              : editingTx.isScheduled
-                ? t('transactions.editRecurringPayment')
-                : t('transactions.editExpense')
-            : undefined
-        }
-        hint={editingTx?.isScheduled ? t('transactions.editRecurringPaymentHint') : undefined}
-      />
-
-      <ModalShell
-        isOpen={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        maxWidth="max-w-md"
-        backdropKey="tx-filters-backdrop"
-        panelKey="tx-filters-panel"
-      >
-        <h3 className="mb-4 text-lg font-bold font-display text-(--text-primary)">{t('transactions.filters')}</h3>
-        <div className="space-y-3">
-          <div>
-            <p className="mb-1.5 text-sm text-(--text-muted)">{t('transactions.filterAmount')}</p>
-            <div className="grid grid-cols-2 gap-2">
-              {amountMinInput}
-              {amountMaxInput}
-            </div>
-          </div>
-          {categorySelect}
-          {paymentSelect}
-          {sortSelect}
-        </div>
-        <div className="mt-5 flex gap-2">
-          <button
-            type="button"
-            onClick={clearFilters}
-            disabled={activeFilterCount === 0}
-            className="min-h-11 rounded-lg border border-(--border) px-4 text-base text-(--text-muted) transition-colors hover:text-(--text-primary) disabled:opacity-40"
-          >
-            {t('transactions.clearFilters')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFiltersOpen(false)}
-            className="min-h-11 flex-1 rounded-lg border border-(--accent)/40 bg-(--accent)/20 px-4 text-base font-display text-(--accent) transition-colors hover:bg-(--accent)/30"
-          >
-            {t('transactions.showResults', { count: filteredAndSortedTransactions.length })}
-          </button>
-        </div>
-      </ModalShell>
-
-      <ConfirmDialog
-        isOpen={deleteConfirmTx != null}
-        onClose={() => setDeleteConfirmTx(null)}
-        onConfirm={runConfirmedDelete}
-        title={t('transactions.deleteConfirmTitle')}
-        description={
-          deleteConfirmTx
-            ? deleteConfirmTx.type === 'income'
-              ? t('transactions.deleteIncomeDescription')
-              : deleteConfirmTx.isScheduled && deleteConfirmTx.scheduledId
-                ? t('transactions.deleteRecurringDescription')
-                : t('transactions.deleteExpenseDescription')
-            : ''
-        }
-        emphasis={deleteConfirmTx?.name}
-        variant="danger"
-        confirmLabel={t('common:delete')}
-      />
-
+      {editing && (
+        <TransactionForm
+          key={keyOf(editing)}
+          type={editing.type}
+          title={editTitle(editing)}
+          hint={editing.isScheduled ? t('transactions.editPaymentHint') : undefined}
+          initial={{ ...editing, amount: Math.abs(editing.amount) }}
+          onSubmit={(data) => saveEdit(editing, data)}
+          onClose={() => setEditing(null)}
+        />
+      )}
       <AnimatePresence>{toast}</AnimatePresence>
-
-      <TransactionNoteModal
-        isOpen={noteTx != null}
-        onClose={() => setNoteTx(null)}
-        title={noteTx ? capitalizeFirstPl(noteTx.name) : ''}
-        initialNote={noteTx?.note ?? ''}
-        onSave={(note) => (noteTx ? handleSaveNote(noteTx, note) : undefined)}
-      />
     </div>
   )
 }
