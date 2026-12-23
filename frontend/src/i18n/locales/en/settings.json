@@ -27,5 +27,6 @@
   "confirmLabelBusy": "Restoring…",
   "languageSection": "Language",
   "languagePolish": "Polski",
-  "languageEnglish": "English"
+  "languageEnglish": "English",
+  "version": "Version {{version}}"
 }

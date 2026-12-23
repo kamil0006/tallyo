@@ -1,16 +1,13 @@
 {
   "homeAria": "Go to Dashboard",
-  "version": "v1.0.0",
   "tutorialTooltip": "Tutorial – what's in the app",
   "tutorialAria": "Open tutorial",
-  "searchTooltip": "Quick search (Ctrl+K)",
   "search": "Search",
   "closeMenuAria": "Close menu",
   "dashboard": "Dashboard",
   "sectionOrganization": "Organization",
   "calendar": "Calendar",
   "todo": "To-do",
-  "notes": "Notes",
   "sectionFinances": "Finances",
   "finances": "Finances",
   "sectionDevelopment": "Growth",
@@ -28,37 +25,54 @@
   "mainNavAria": "Main navigation",
   "drawerAria": "Navigation menu",
   "search_modal": {
-    "ariaLabel": "Global search",
-    "placeholder": "Search sections...",
+    "ariaLabel": "Search",
+    "placeholder": "Search tasks, events, sections…",
     "closeAria": "Close",
-    "noResults": "No matching sections",
-    "overview": "Overview",
-    "expandAria": "Expand",
-    "collapseAria": "Collapse",
-    "escClose": "close",
-    "shortcutPalette": "palette",
-    "shortcutExpense": "expense",
-    "shortcutIncome": "income",
-    "shortcutNote": "note",
-    "shortcutTodo": "to-do",
+    "noResults": "Nothing found for “{{query}}”",
+    "keyboardHint": "↑ ↓ to choose, Enter to open, Esc to close",
+    "groups": {
+      "actions": "Quick actions",
+      "places": "Go to"
+    },
+    "addExpense": "Add expense",
+    "addIncome": "Add income",
+    "addTodo": "Add task",
+    "openTimer": "Open study timer",
+    "done": "done",
     "keywords": {
-      "dashboard": ["home", "dashboard"],
-      "finances": ["money", "transactions", "bills"],
-      "notes": ["notes", "ideas", "references"],
-      "calendar": ["events", "appointments"],
-      "todo": ["tasks", "list"],
-      "habits": ["goals", "habits"],
-      "learning": ["courses", "books", "projects"]
+      "dashboard": [
+        "home",
+        "dashboard"
+      ],
+      "finances": [
+        "money",
+        "transactions",
+        "bills"
+      ],
+      "calendar": [
+        "events",
+        "appointments"
+      ],
+      "todo": [
+        "tasks",
+        "list",
+        "notes"
+      ],
+      "habits": [
+        "goals",
+        "habits"
+      ],
+      "learning": [
+        "courses",
+        "books",
+        "projects"
+      ]
     },
     "children": {
       "financesTransactions": "Transactions",
       "financesRecurring": "Recurring costs",
       "financesNetWorth": "Net worth",
       "financesAnalytics": "Analytics",
-      "notesInbox": "Inbox",
-      "notesIdeas": "Ideas",
-      "notesReferences": "References",
-      "notesArchive": "Archive",
       "learningHours": "Study time",
       "learningCourses": "Courses",
       "learningProjects": "Projects",

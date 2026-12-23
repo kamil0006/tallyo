@@ -7,7 +7,6 @@ import {
   Calendar as CalendarIcon,
   Target,
   GraduationCap,
-  StickyNote,
   LogOut,
   HelpCircle,
   Search,
@@ -30,7 +29,6 @@ const navSections = [
     items: [
       { to: '/calendar', icon: CalendarIcon, labelKey: 'calendar' },
       { to: '/todo', icon: CheckSquare, labelKey: 'todo' },
-      { to: '/notes', icon: StickyNote, labelKey: 'notes' },
     ],
   },
   {
@@ -81,8 +79,21 @@ export function AppNavPanel({ onNavigate, mobileClose }: AppNavPanelProps) {
               <span className="text-(--accent)">Tally</span>
               <span className="text-(--text-primary)">o</span>
             </Link>
-            <p className="text-sm text-(--text-muted) mt-1 tabular-nums tracking-wider">{t('version')}</p>
-            <div className="mt-2 grid grid-cols-[2.75rem_minmax(0,1fr)] gap-2">
+            <div className="mt-3 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  openSearch()
+                  onNavigate?.()
+                }}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-(--border) bg-(--bg-dark) px-3 text-left text-sm text-(--text-muted) transition-colors hover:border-(--accent)/50 hover:text-(--text-primary)"
+              >
+                <Search className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="flex-1 truncate">{t('search')}</span>
+                <kbd className="hidden shrink-0 font-sans text-xs lg:inline" aria-hidden>
+                  Ctrl K
+                </kbd>
+              </button>
               <Tooltip content={t('tutorialTooltip')} align="start">
                 <button
                   type="button"
@@ -90,27 +101,10 @@ export function AppNavPanel({ onNavigate, mobileClose }: AppNavPanelProps) {
                     openOnboarding()
                     onNavigate?.()
                   }}
-                  className="grid size-11 place-items-center rounded-lg border border-(--border) bg-(--bg-dark) p-0 text-(--text-muted) transition-colors hover:border-(--accent)/50 hover:text-(--accent)"
+                  className="grid size-11 place-items-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--bg-card-hover) hover:text-(--text-primary)"
                   aria-label={t('tutorialAria')}
                 >
-                  <HelpCircle
-                    className="size-[18px] shrink-0 text-current [stroke-linecap:round] [stroke-linejoin:round]"
-                    strokeWidth={2}
-                    aria-hidden
-                  />
-                </button>
-              </Tooltip>
-              <Tooltip content={t('searchTooltip')} wrapperClassName="min-w-0 w-full">
-                <button
-                  type="button"
-                  onClick={() => {
-                    openSearch()
-                    onNavigate?.()
-                  }}
-                  className="flex min-h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-(--border) bg-(--bg-dark) px-3 py-2.5 text-sm font-display text-(--text-muted) transition-colors hover:border-(--accent)/50 hover:text-(--accent)"
-                >
-                  <Search className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{t('search')}</span>
+                  <HelpCircle className="size-5" aria-hidden />
                 </button>
               </Tooltip>
             </div>

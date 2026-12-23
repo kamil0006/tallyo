@@ -1,32 +1,56 @@
 {
-  "closeAria": "Zamknij",
+  "closeAria": "Zamknij samouczek",
+  "progressAria": "Kroki samouczka",
+  "skip": "Pomiń",
   "back": "Wstecz",
   "next": "Dalej",
   "finish": "Zakończ",
-  "steps": [
-    {
-      "title": "Witaj w Tallyo",
-      "desc": "Twoja centrala do zarządzania życiem – finanse, organizacja i rozwój w jednym miejscu."
-    },
-    {
-      "title": "Dashboard",
-      "desc": "Przegląd finansów, wydatków, przychodów i aktywności. Wszystkie kluczowe dane na jednym ekranie."
-    },
-    {
-      "title": "Finanse",
-      "desc": "Wydatki, przychody, stałe koszty i wartość netto. Pełna kontrola nad budżetem."
-    },
-    {
-      "title": "Organizacja",
-      "desc": "Kalendarz z wydarzeniami, listy To-do oraz notatki – szybkie notatki, pomysły i referencje."
-    },
-    {
-      "title": "Rozwój",
-      "desc": "Nawyki, cele, nauka (kursy, książki, projekty) – śledź swój postęp."
-    },
-    {
-      "title": "Gotowy?",
-      "desc": "Zacznij od Dashboard lub użyj wyszukiwania (Ctrl+K), aby szybko znaleźć dowolną sekcję."
-    }
-  ]
+  "welcome": {
+    "title": "Witaj w Tallyo",
+    "lead": "Pieniądze, zadania i rozwój w jednym miejscu. Pokażemy Ci w minutę, co gdzie znajdziesz.",
+    "points": [
+      "Finanse: wydatki, przychody i oszczędności.",
+      "Organizacja: lista zadań i kalendarz.",
+      "Rozwój: nawyki, cele i nauka."
+    ]
+  },
+  "finances": {
+    "title": "Finanse",
+    "lead": "Zapisuj, co wydajesz i zarabiasz, a zobaczysz, na co idą pieniądze.",
+    "points": [
+      "Każdy wydatek ma kategorię, więc wykresy od razu pokazują największe koszty.",
+      "Czynsz i abonamenty wpisz raz jako stałe koszty.",
+      "Wartość netto zbiera wszystkie Twoje konta i pokazuje, ile masz łącznie."
+    ],
+    "open": "Otwórz Finanse"
+  },
+  "tasks": {
+    "title": "Zadania i kalendarz",
+    "lead": "Wpisz zadanie jednym zdaniem, a aplikacja sama odczyta termin.",
+    "points": [
+      "Spróbuj: „Oddać raport jutro 14:30 #praca !”",
+      "W szczegółach zadania trzymaj notatki, linki i listy kroków.",
+      "Zadania z terminem widać w kalendarzu obok wydarzeń."
+    ],
+    "open": "Otwórz To-do"
+  },
+  "growth": {
+    "title": "Nawyki i nauka",
+    "lead": "Małe kroki, które widać z tygodnia na tydzień.",
+    "points": [
+      "Odhaczaj nawyki jednym kliknięciem i śledź serię.",
+      "Ustaw cel, np. 12 książek w roku, i dopisuj postęp.",
+      "Włącz timer nauki. Po zakończeniu sam zapisze sesję."
+    ],
+    "open": "Otwórz Nawyki"
+  },
+  "start": {
+    "title": "Od czego zaczniesz?",
+    "lead": "Wybierz jedną rzecz albo zamknij okno i rozejrzyj się po swojemu.",
+    "expense": "Dodaj wydatek",
+    "task": "Dodaj zadanie",
+    "habit": "Załóż nawyk",
+    "learning": "Zacznij naukę",
+    "searchHint": "Wyszukiwarka znajdzie sekcje, zadania i wydarzenia. Do samouczka wrócisz przyciskiem ze znakiem zapytania w menu."
+  }
 }

@@ -135,32 +135,11 @@ html,
 }
 
 /* Global Search – search field in the app's style */
-.global-search-field {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: var(--bg-dark);
-  border: 1px solid var(--border);
-  transition: border-color 0.2s;
-}
-.global-search-field:focus-within {
-  border-color: var(--accent);
-}
-.global-search-field input {
-  flex: 1;
-  min-width: 0;
-  padding: 0.25rem 0;
-  background: transparent;
-  border: none;
+/* The caret and the window itself show the focus here; a frame around the bare input looks broken. */
+.global-search-field input,
+.global-search-field input:focus-visible {
   outline: none;
-  color: var(--text-primary);
-  font-family: 'IBM Plex Sans', system-ui, sans-serif;
-  font-size: 1rem;
-}
-.global-search-field input::placeholder {
-  color: var(--text-muted);
+  box-shadow: none;
 }
 
 /* Hide spinners on selected number inputs */

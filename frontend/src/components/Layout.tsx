@@ -8,7 +8,6 @@ import { MobileDrawer } from './MobileDrawer'
 import { GlobalSearch } from './GlobalSearch'
 import { GlobalKeyboardShortcuts } from './GlobalKeyboardShortcuts'
 import { GlobalQuickTransaction } from './GlobalQuickTransaction'
-import { GlobalQuickNote } from './GlobalQuickNote'
 import { GlobalQuickTodo } from './GlobalQuickTodo'
 import { Onboarding } from './Onboarding'
 import { SettingsModal } from './SettingsModal'
@@ -34,7 +33,6 @@ export function Layout({ children }: LayoutProps) {
     <div className="app-shell flex bg-(--bg-dark)">
       <GlobalKeyboardShortcuts />
       <GlobalQuickTransaction />
-      <GlobalQuickNote />
       <GlobalQuickTodo />
       <GlobalSearch />
       <Onboarding />
@@ -57,7 +55,7 @@ export function Layout({ children }: LayoutProps) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] as const }}
-            className="mx-auto max-w-6xl"
+            className={`mx-auto ${sectionKey === 'calendar' ? 'max-w-[100rem]' : 'max-w-6xl'}`}
           >
             {children}
           </motion.div>
