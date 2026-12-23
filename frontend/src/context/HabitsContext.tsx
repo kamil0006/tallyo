@@ -219,39 +219,46 @@ export function useHabits() {
 
   const loading = !isDemoMode && (habitsPending || goalsPending)
 
+  /** Marks a day done with the default value, or clears it. Shown at once, undone if saving fails. */
   const toggleCheckIn = async (habitId: string, date: string) => {
     const habit = habits.find((h) => h.id === habitId)
     if (!habit) return
-    const hasCheckIn = habit.checkIns.some((c) => c.date === date)
+    const previous = habit.checkIns.find((c) => c.date === date)
+    const next: HabitCheckInItem | undefined = previous
+      ? undefined
+      : {
+          id: `c-${habitId}-${date}`,
+          date,
+          value: habit.targetPerDay ?? (habit.unit?.trim() ? 1 : null),
+          status: 'done',
+          note: null,
+        }
+    const setDay = (checkIn: HabitCheckInItem | undefined) =>
+      queryClient.setQueryData<HabitItem[]>(habitsKey, (old) =>
+        (old ?? []).map((h) =>
+          h.id === habitId
+            ? {
+                ...h,
+                checkIns: [...h.checkIns.filter((c) => c.date !== date), ...(checkIn ? [checkIn] : [])],
+              }
+            : h
+        )
+      )
 
     if (isDemoMode) {
-      queryClient.setQueryData<HabitItem[]>(habitsKey, (old) =>
-        (old ?? []).map((h) => {
-          if (h.id !== habitId) return h
-          if (hasCheckIn) {
-            return { ...h, checkIns: h.checkIns.filter((c) => c.date !== date) }
-          }
-          return {
-            ...h,
-            checkIns: [
-              ...h.checkIns,
-              { id: `c-${habitId}-${date}`, date, value: null, status: 'done', note: null },
-            ],
-          }
-        })
-      )
+      setDay(next)
       return
     }
+    // A refetch already in flight would bring the old state back over the optimistic one.
+    await queryClient.cancelQueries({ queryKey: habitsKey })
+    setDay(next)
     try {
-      if (hasCheckIn) {
-        await habitsApi.uncheckIn(habitId, date)
-      } else {
-        await habitsApi.checkIn(habitId, date)
-      }
-      queryClient.invalidateQueries({ queryKey: habitsKey })
+      if (previous) await habitsApi.uncheckIn(habitId, date)
+      else await habitsApi.checkIn(habitId, date)
     } catch {
-      // ignore
+      setDay(previous)
     }
+    await queryClient.invalidateQueries({ queryKey: habitsKey })
   }
 
   const upsertHabitDayValue = async (

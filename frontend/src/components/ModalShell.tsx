@@ -46,14 +46,15 @@ type ModalShellProps = {
 
 
 
+/**
+ * Drops the focus left behind on the page. A field focused inside a dialog keeps it, except on touch,
+ * where it would open the keyboard at once.
+ */
 function blurActiveElement() {
-
-  if (document.activeElement instanceof HTMLElement) {
-
-    document.activeElement.blur()
-
-  }
-
+  const focused = document.activeElement
+  if (!(focused instanceof HTMLElement)) return
+  if (focused.closest('[role="dialog"]') && !window.matchMedia('(pointer: coarse)').matches) return
+  focused.blur()
 }
 
 
