@@ -1,5 +1,15 @@
 const API_BASE = '/api'
 
+/** Without a status the server could not be reached. */
+export class ApiError extends Error {
+  status?: number
+
+  constructor(message: string, status?: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 type ApiAuthEvent = 'session-expired'
 
 const authListeners = new Set<(event: ApiAuthEvent) => void>()
@@ -13,7 +23,10 @@ function emitAuthEvent(event: ApiAuthEvent) {
   authListeners.forEach((listener) => listener(event))
 }
 
-let refreshInFlight: Promise<boolean> | null = null
+/** Only "expired" logs out; a server that is away for a moment says nothing about the session. */
+type RefreshResult = 'refreshed' | 'expired' | 'unavailable'
+
+let refreshInFlight: Promise<RefreshResult> | null = null
 
 function shouldSkipRefresh(path: string): boolean {
   return (
@@ -25,14 +38,14 @@ function shouldSkipRefresh(path: string): boolean {
   )
 }
 
-async function refreshSession(): Promise<boolean> {
+async function refreshSession(): Promise<RefreshResult> {
   if (refreshInFlight) return refreshInFlight
   refreshInFlight = fetch(`${API_BASE}/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
   })
-    .then((res) => res.ok)
-    .catch(() => false)
+    .then((res): RefreshResult => (res.ok ? 'refreshed' : res.status === 401 ? 'expired' : 'unavailable'))
+    .catch((): RefreshResult => 'unavailable')
     .finally(() => {
       refreshInFlight = null
     })
@@ -51,7 +64,7 @@ async function fetchApi(path: string, options: RequestInit = {}): Promise<Respon
       credentials: 'include',
     })
   } catch {
-    throw new Error(
+    throw new ApiError(
       'Nie można połączyć z serwerem. Upewnij się, że backend działa (port 3002).'
     )
   }
@@ -65,10 +78,9 @@ export async function api<T>(
   let res = await fetchApi(path, options)
 
   if (res.status === 401 && !shouldSkipRefresh(path)) {
-    const refreshed = await refreshSession()
-    if (refreshed) {
-      res = await fetchApi(path, options)
-    }
+    const result = await refreshSession()
+    if (result === 'unavailable') throw new ApiError('Serwis tymczasowo niedostępny', 503)
+    if (result === 'refreshed') res = await fetchApi(path, options)
   }
 
   if (res.status === 401) {
@@ -76,7 +88,7 @@ export async function api<T>(
       emitAuthEvent('session-expired')
     }
     const err = await res.json().catch(() => ({ error: 'Nieprawidłowy email lub hasło' }))
-    throw new Error(err.error || 'Nieprawidłowy email lub hasło')
+    throw new ApiError(err.error || 'Nieprawidłowy email lub hasło', 401)
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
@@ -89,7 +101,7 @@ export async function api<T>(
           : res.status === 503
             ? 'Serwis tymczasowo niedostępny'
             : 'Wystąpił błąd serwera'
-    throw new Error(msg || fallback)
+    throw new ApiError(msg || fallback, res.status)
   }
   if (res.status === 204) return undefined as T
   return res.json()

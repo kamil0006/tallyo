@@ -1,17 +1,16 @@
 import { Router, type Response } from 'express'
 import { createHash, randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
+import type { User } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
-import { AuthPayload } from '../middleware/auth.js'
 import {
-  getJwtSecret,
   getMaxUsers,
   isProduction,
   isRegistrationEnabled,
 } from '../lib/config.js'
 import { isMailerConfigured, sendPasswordResetEmail } from '../lib/mailer.js'
+import { isPasswordCurrent, readRefreshToken, signSession } from '../lib/session.js'
 import { clearAuthCookies, getRefreshTokenFromRequest, setAccessCookie, setRefreshCookie } from '../lib/authCookie.js'
 import { authMiddleware } from '../middleware/auth.js'
 
@@ -35,20 +34,8 @@ const loginSchema = z.object({
   rememberMe: z.boolean().optional(),
 })
 
-const ACCESS_TOKEN_TTL = '1h'
-const REFRESH_TOKEN_TTL_REMEMBER = '7d'
-const REFRESH_TOKEN_TTL_SESSION = '24h'
-
-function issueSession(res: Response, user: { id: string; email: string }, rememberMe: boolean) {
-  const base = { userId: user.id, email: user.email } as AuthPayload
-  const accessToken = jwt.sign({ ...base, typ: 'access' }, getJwtSecret(), {
-    expiresIn: ACCESS_TOKEN_TTL,
-    algorithm: 'HS256',
-  })
-  const refreshToken = jwt.sign({ ...base, typ: 'refresh' }, getJwtSecret(), {
-    expiresIn: rememberMe ? REFRESH_TOKEN_TTL_REMEMBER : REFRESH_TOKEN_TTL_SESSION,
-    algorithm: 'HS256',
-  })
+function issueSession(res: Response, user: User, rememberMe: boolean) {
+  const { accessToken, refreshToken } = signSession(user, rememberMe)
   setAccessCookie(res, accessToken)
   setRefreshCookie(res, refreshToken, rememberMe)
   return { user: { id: user.id, email: user.email } }
@@ -222,28 +209,30 @@ authRouter.get('/me', authMiddleware, (req, res) => {
   res.json({ id: userId, email })
 })
 
-/** Refresh the short-lived access token based on the refresh cookie. */
+/** Extends the session: every visit starts its time from the beginning. */
 authRouter.post('/refresh', async (req, res) => {
   const refreshToken = getRefreshTokenFromRequest(req)
   if (!refreshToken) {
     return res.status(401).json({ error: 'Brak sesji' })
   }
-  try {
-    const payload = jwt.verify(refreshToken, getJwtSecret(), { algorithms: ['HS256'] }) as AuthPayload
-    if (payload.typ !== 'refresh') {
-      return res.status(401).json({ error: 'Nieprawidłowy token odświeżania' })
-    }
-    const accessToken = jwt.sign(
-      { userId: payload.userId, email: payload.email, typ: 'access' } as AuthPayload,
-      getJwtSecret(),
-      { expiresIn: ACCESS_TOKEN_TTL, algorithm: 'HS256' }
-    )
-    setAccessCookie(res, accessToken)
-    res.json({ ok: true })
-  } catch {
+  const expired = () => {
     clearAuthCookies(res)
     return res.status(401).json({ error: 'Sesja wygasła. Zaloguj się ponownie.' })
   }
+  const session = readRefreshToken(refreshToken)
+  if (!session) return expired()
+
+  let user: User | null
+  try {
+    user = await prisma.user.findUnique({ where: { id: session.userId } })
+  } catch (e) {
+    // The database being away says nothing about the session, so nobody is logged out.
+    console.error('Refresh error:', e)
+    return res.status(503).json({ error: 'Serwis tymczasowo niedostępny' })
+  }
+  if (!user || !isPasswordCurrent(session.pwd, user.password)) return expired()
+  issueSession(res, user, session.rememberMe)
+  res.json({ ok: true })
 })
 
 authRouter.post('/logout', (_req, res) => {

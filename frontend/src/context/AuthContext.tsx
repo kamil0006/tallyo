@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 import { queryClient } from '../lib/queryClient'
 import { authApi, type AuthUser } from '../lib/api/authApi'
-import { onApiAuthEvent } from '../lib/api/client'
+import { ApiError, onApiAuthEvent } from '../lib/api/client'
 
 const DEMO_SESSION_KEY = 'tallyo_demo_session'
 const LEGACY_TOKEN_KEY = 'lifeos_token'
@@ -21,6 +21,21 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null)
 
 const ENV_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
+
+const SESSION_CHECK_RETRY_MS = [1000, 2000, 4000, 8000]
+
+/** While the server restarts it cannot tell who is logged in, so ask again before showing the login page. */
+async function checkSession(): Promise<AuthUser | null> {
+  for (const delay of [...SESSION_CHECK_RETRY_MS, null]) {
+    try {
+      return await authApi.me()
+    } catch (err) {
+      if (delay === null || (err instanceof ApiError && err.status === 401)) return null
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
+  }
+  return null
+}
 
 function clearLegacyAuthStorage() {
   localStorage.removeItem(LEGACY_TOKEN_KEY)
@@ -47,17 +62,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let cancelled = false
-    authApi
-      .me()
-      .then((u) => {
-        if (!cancelled) setUser(u)
-      })
-      .catch(() => {
-        if (!cancelled) setUser(null)
-      })
-      .finally(() => {
-        if (!cancelled) setSessionReady(true)
-      })
+    void checkSession().then((u) => {
+      if (cancelled) return
+      setUser(u)
+      setSessionReady(true)
+    })
 
     return () => {
       cancelled = true

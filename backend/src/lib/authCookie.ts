@@ -1,5 +1,6 @@
 import type { CookieOptions, Request, Response } from 'express'
 import { isProduction } from './config.js'
+import { REMEMBERED_SESSION_S } from './session.js'
 
 export const AUTH_COOKIE_NAME = 'tallyo_session'
 export const REFRESH_COOKIE_NAME = 'tallyo_refresh'
@@ -8,7 +9,7 @@ const LEGACY_AUTH_COOKIE_NAME = 'lifeos_session'
 const LEGACY_REFRESH_COOKIE_NAME = 'lifeos_refresh'
 
 const ACCESS_MAX_AGE_MS = 60 * 60 * 1000
-const REFRESH_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+const REFRESH_MAX_AGE_MS = REMEMBERED_SESSION_S * 1000
 
 function baseCookieOptions(): Pick<CookieOptions, 'httpOnly' | 'secure' | 'sameSite' | 'path'> {
   return {

@@ -43,10 +43,10 @@ ENCRYPTION_KEY=<node -e "console.log(require('crypto').randomBytes(32).toString(
 
 - Passwords: bcrypt cost 12, min. 8 characters, letter + digit
 - JWT in **httpOnly cookies** (`tallyo_session` + `tallyo_refresh`)
-- Access token: **1 h**; refresh: **7 days** (remember me) or **24 h** (session)
+- Access token: **1 h**; refresh: **90 days since the last visit** (remember me) or **24 h** (session); a password reset ends earlier sessions
 - `POST /api/auth/refresh` — automatic session refresh (frontend)
 - Registration and password reset gated by env flags
-- Login rate limit: 30 req / 15 min
+- Login rate limit: 30 req / 15 min (checking and extending a session not included)
 
 ### Transport and headers
 
