@@ -5,10 +5,14 @@ import { BrowserRouter } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './context/AuthContext'
 import { queryClient } from './lib/queryClient'
+import { AppUpdateNotice } from './components/AppUpdateNotice'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import './index.css'
 import './i18n'
 import App from './App'
+import { reloadWhenPageIsGone } from './lib/appUpdate'
+
+reloadWhenPageIsGone()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -19,6 +23,7 @@ createRoot(document.getElementById('root')!).render(
             <App />
           </QueryClientProvider>
         </AuthProvider>
+        <AppUpdateNotice />
       </BrowserRouter>
     </AppErrorBoundary>
   </StrictMode>,

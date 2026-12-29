@@ -21,6 +21,11 @@
   "periodMonth": "Month",
   "periodQuarter": "Quarter",
   "periodYear": "Year",
+  "update": {
+    "ready": "A new version of Tallyo is ready",
+    "reload": "Refresh",
+    "later": "Later"
+  },
   "errorBoundary": {
     "title": "Something went wrong",
     "description": "The app ran into an error and couldn't be displayed. Please try again.",
