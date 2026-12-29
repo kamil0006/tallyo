@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { getAuthUser } from '../middleware/auth.js'
 import { prisma } from '../lib/prisma.js'
 import { decryptField, decryptFieldNullable, encryptField, encryptFieldNullable } from '../lib/encryption.js'
@@ -38,6 +38,7 @@ backupRouter.get('/export', async (req, res) => {
     books,
     certifications,
     learningSettings,
+    user,
   ] = await Promise.all([
     prisma.expenseCategory.findMany({ where: { userId } }),
     prisma.expense.findMany({ where: { userId } }),
@@ -57,6 +58,7 @@ backupRouter.get('/export', async (req, res) => {
     prisma.book.findMany({ where: { userId } }),
     prisma.certification.findMany({ where: { userId } }),
     prisma.learningSettings.findUnique({ where: { userId } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { eventCategories: true } }),
   ])
 
   const payload = {
@@ -74,6 +76,7 @@ backupRouter.get('/export', async (req, res) => {
       })),
       todos: todos.map((t) => ({ ...t, text: decryptField(t.text) })),
       events,
+      eventCategories: user?.eventCategories ?? null,
       habits,
       habitCheckIns,
       goals,
@@ -202,6 +205,12 @@ backupRouter.post('/import', async (req, res) => {
         if (data.events.length) {
           await tx.event.createMany({
             data: data.events.map((e) => ({ ...e, userId })) as Prisma.EventCreateManyInput[],
+          })
+        }
+        if (data.eventCategories !== undefined) {
+          await tx.user.update({
+            where: { id: userId },
+            data: { eventCategories: data.eventCategories ?? Prisma.DbNull },
           })
         }
         if (data.habits.length) {
