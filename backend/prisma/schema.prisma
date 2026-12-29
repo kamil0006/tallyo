@@ -18,6 +18,8 @@ model User {
   financesCategoriesSeededAt DateTime?
   /// Timestamp of the last completed backup export — for the UI reminder.
   lastBackupAt DateTime?
+  /// Calendar categories as one list; null until the user changes the default ones.
+  eventCategories Json?
 
   expenseCategories  ExpenseCategory[]
   expenses    Expense[]
@@ -198,6 +200,10 @@ model Event {
   color     String?  // hex, e.g. "#82a7cf"
   notes     String?
   linkedTodoId String?
+  recurrenceType     String?   // daily | weekly | monthly | yearly | custom; null = does not repeat
+  recurrenceInterval Int?      // only for custom: every N units
+  recurrenceUnit     String?   // only for custom: day | week | month | year
+  recurrenceUntil    DateTime? @db.Date
   createdAt DateTime @default(now())
 
   @@index([userId])

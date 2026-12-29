@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  eventCategoriesSchema,
+  recurrenceIntervalSchema,
+  recurrenceTypeSchema,
+  recurrenceUnitSchema,
+} from './eventSchemas.js'
 import { amountHistorySchema } from './scheduledAmountHistory.js'
 
 /** Validates data uploaded during backup restore — permissive about free text,
@@ -106,6 +112,10 @@ export const eventBackupSchema = z.object({
   category: z.string().max(100).nullable().optional(),
   color: z.string().max(20).nullable().optional(),
   notes: z.string().max(5000).nullable().optional(),
+  recurrenceType: recurrenceTypeSchema.nullable().optional(),
+  recurrenceInterval: recurrenceIntervalSchema.nullable().optional(),
+  recurrenceUnit: recurrenceUnitSchema.nullable().optional(),
+  recurrenceUntil: nullableDate.optional(),
   createdAt: dateVal,
 })
 
@@ -240,6 +250,8 @@ export const backupDataSchema = z.object({
   netWorthAdjustments: z.array(netWorthAdjustmentBackupSchema).max(20_000),
   todos: z.array(todoBackupSchema).max(50_000),
   events: z.array(eventBackupSchema).max(50_000),
+  /** Missing in older files; the current categories stay then. */
+  eventCategories: eventCategoriesSchema.nullable().optional(),
   habits: z.array(habitBackupSchema).max(2000),
   habitCheckIns: z.array(habitCheckInBackupSchema).max(200_000),
   goals: z.array(goalBackupSchema).max(2000),

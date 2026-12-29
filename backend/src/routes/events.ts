@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { recurrenceData, recurrenceInputShape } from '../lib/eventSchemas.js'
 import { getAuthUser } from '../middleware/auth.js'
 import { prisma } from '../lib/prisma.js'
 
@@ -10,6 +11,7 @@ const createSchema = z.object({
   category: z.string().max(100).optional(),
   color: z.string().max(20).optional(),
   notes: z.string().max(5000).optional(),
+  ...recurrenceInputShape,
 })
 
 // null clears a field; leaving it out keeps it.
@@ -43,6 +45,7 @@ eventsRouter.post('/', async (req, res) => {
       category: data.category?.trim() ?? null,
       color: data.color?.trim() ?? null,
       notes: data.notes?.trim() ?? null,
+      ...recurrenceData(data),
     },
   })
   res.status(201).json(event)
@@ -63,6 +66,7 @@ eventsRouter.patch('/:id', async (req, res) => {
       ...(data.category !== undefined && { category: data.category?.trim() ?? null }),
       ...(data.color !== undefined && { color: data.color?.trim() ?? null }),
       ...(data.notes !== undefined && { notes: data.notes?.trim() ?? null }),
+      ...recurrenceData(data),
     },
   })
   res.json(updated)

@@ -11,6 +11,7 @@ import { expensesRouter } from './routes/expenses.js'
 import { incomeRouter } from './routes/income.js'
 import { todosRouter } from './routes/todos.js'
 import { eventsRouter } from './routes/events.js'
+import { eventCategoriesRouter } from './routes/eventCategories.js'
 import { habitsRouter } from './routes/habits.js'
 import { goalsRouter } from './routes/goals.js'
 import { scheduledExpensesRouter } from './routes/scheduledExpenses.js'
@@ -51,13 +52,14 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' })
 })
 
-app.use('/api/auth', authRateLimiter, authRouter)
 app.use('/api', apiRateLimiter)
+app.use('/api/auth', authRateLimiter, authRouter)
 app.use('/api/exchange-rates', exchangeRatesRouter)
 app.use('/api/expenses', authMiddleware, expensesRouter)
 app.use('/api/income', authMiddleware, incomeRouter)
 app.use('/api/todos', authMiddleware, todosRouter)
 app.use('/api/events', authMiddleware, eventsRouter)
+app.use('/api/event-categories', authMiddleware, eventCategoriesRouter)
 app.use('/api/habits', authMiddleware, habitsRouter)
 app.use('/api/goals', authMiddleware, goalsRouter)
 app.use('/api/scheduled-expenses', authMiddleware, scheduledExpensesRouter)

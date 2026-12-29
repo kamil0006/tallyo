@@ -1,6 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { queryClient } from '../lib/queryClient'
 import { useAuth } from './AuthContext'
-import { eventsApi } from '../lib/api'
+import { eventCategoriesApi, eventsApi } from '../lib/api/eventsApi'
+import { migrateLegacyCalendar, readLegacyCalendar } from '../lib/legacyCalendar'
 import { queryKeys } from '../lib/queryKeys'
 import { useAuthenticatedQueryEnabled } from '../hooks/useAuthenticatedQueryEnabled'
 import { shiftYmd, todayYmd } from '../lib/localDate'
@@ -75,75 +77,40 @@ function getDemoEvents(): DemoEvent[] {
   return list.map((event) => ({ ...event, color: getCategoryColor(event.category) }))
 }
 
-const EVENT_CATEGORY_STORAGE_PREFIX = 'tallyo_event_categories_v1'
-const EVENT_RECURRENCE_STORAGE_PREFIX = 'tallyo_event_recurrence_v1'
+const DEMO_CATEGORIES_KEY = 'tallyo_event_categories_v1_demo'
 
-const defaultEventCategories = DEFAULT_EVENT_CATEGORIES.map((category) => ({ ...category }))
-
-function eventCategoryStorageKey(userId: string, isDemoMode: boolean): string {
-  return `${EVENT_CATEGORY_STORAGE_PREFIX}_${isDemoMode ? 'demo' : userId}`
-}
-
-function loadEventCategories(storageKey: string): EventCategory[] {
+function loadDemoCategories(): EventCategory[] {
   try {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw) return defaultEventCategories
-    const parsed = JSON.parse(raw) as EventCategory[]
-    if (!Array.isArray(parsed) || parsed.length === 0) return defaultEventCategories
-    return parsed
+    const parsed = JSON.parse(localStorage.getItem(DEMO_CATEGORIES_KEY) ?? 'null') as EventCategory[] | null
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_EVENT_CATEGORIES
   } catch {
-    return defaultEventCategories
+    return DEFAULT_EVENT_CATEGORIES
   }
 }
 
-function saveEventCategories(storageKey: string, categories: EventCategory[]) {
-  localStorage.setItem(storageKey, JSON.stringify(categories))
+async function loadEvents(userId: string): Promise<DemoEvent[]> {
+  const events = (await eventsApi.getAll()).map(normalizeEvent)
+  const legacy = readLegacyCalendar(userId)
+  if (!legacy) return events
+  const migrated = await migrateLegacyCalendar(userId, legacy, events)
+  void queryClient.invalidateQueries({ queryKey: queryKeys.eventCategories(userId) })
+  return migrated
 }
 
-type RecurrenceSnapshot = Pick<DemoEvent, 'recurrenceType' | 'recurrenceInterval' | 'recurrenceUnit' | 'recurrenceUntil'>
-
-function eventRecurrenceStorageKey(userId: string, isDemoMode: boolean): string {
-  return `${EVENT_RECURRENCE_STORAGE_PREFIX}_${isDemoMode ? 'demo' : userId}`
-}
-
-function loadRecurrenceSnapshots(storageKey: string): Record<string, RecurrenceSnapshot> {
-  try {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw) as Record<string, RecurrenceSnapshot>
-    return parsed ?? {}
-  } catch {
-    return {}
-  }
-}
-
-function saveRecurrenceSnapshots(storageKey: string, map: Record<string, RecurrenceSnapshot>) {
-  localStorage.setItem(storageKey, JSON.stringify(map))
+async function loadCategories(userId: string): Promise<EventCategory[]> {
+  return (await eventCategoriesApi.get()) ?? readLegacyCalendar(userId)?.categories ?? DEFAULT_EVENT_CATEGORIES
 }
 
 export function useEvents() {
   const { isDemoMode, user } = useAuth()
-  const queryClient = useQueryClient()
   const userId = user?.id ?? ''
   const queryEnabled = useAuthenticatedQueryEnabled() && !!userId
   const key = queryKeys.events(userId)
   const categoriesKey = queryKeys.eventCategories(userId || 'demo')
-  const categoryStorageKey = eventCategoryStorageKey(userId || 'guest', isDemoMode)
-  const recurrenceStorageKey = eventRecurrenceStorageKey(userId || 'guest', isDemoMode)
 
   const { data: events = [], isPending } = useQuery({
     queryKey: key,
-    queryFn: isDemoMode
-      ? getDemoEvents
-      : () =>
-          eventsApi.getAll().then((data) => {
-            const recurrenceSnapshots = loadRecurrenceSnapshots(recurrenceStorageKey)
-            return data.map((entry) => {
-              const normalized = normalizeEvent(entry)
-              const saved = recurrenceSnapshots[normalized.id]
-              return saved ? { ...normalized, ...saved } : normalized
-            })
-          }),
+    queryFn: isDemoMode ? getDemoEvents : () => loadEvents(userId),
     enabled: isDemoMode || queryEnabled,
     staleTime: isDemoMode ? Infinity : undefined,
     gcTime: isDemoMode ? Infinity : undefined,
@@ -151,13 +118,15 @@ export function useEvents() {
 
   const loading = !isDemoMode && isPending
 
-  const { data: categories = defaultEventCategories } = useQuery({
+  const { data: savedCategories } = useQuery({
     queryKey: categoriesKey,
-    queryFn: () => loadEventCategories(categoryStorageKey),
+    queryFn: isDemoMode ? loadDemoCategories : () => loadCategories(userId),
     enabled: isDemoMode || queryEnabled,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    staleTime: isDemoMode ? Infinity : undefined,
+    gcTime: isDemoMode ? Infinity : undefined,
   })
+
+  const categories = savedCategories ?? DEFAULT_EVENT_CATEGORIES
 
   const mergeSorted = (list: DemoEvent[]) =>
     [...list].sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.title.localeCompare(b.title))
@@ -179,8 +148,7 @@ export function useEvents() {
     }
     try {
       const created = await eventsApi.create(payload)
-      const row = { ...normalizeEvent(created), ...payload }
-      persistRecurrence(row.id, row)
+      const row = normalizeEvent(created)
       queryClient.setQueryData<DemoEvent[]>(key, (old) =>
         mergeSorted([...(old ?? []).filter((ev) => ev.id !== row.id), row])
       )
@@ -205,8 +173,7 @@ export function useEvents() {
     }
     try {
       const updated = await eventsApi.update(id, patch)
-      const row = { ...normalizeEvent(updated), ...patch }
-      persistRecurrence(id, row)
+      const row = normalizeEvent(updated)
       queryClient.setQueryData<DemoEvent[]>(key, (old) =>
         mergeSorted((old ?? []).map((ev) => (ev.id === id ? row : ev)))
       )
@@ -222,20 +189,26 @@ export function useEvents() {
     }
     try {
       await eventsApi.delete(id)
-      if (!isDemoMode) {
-        const map = loadRecurrenceSnapshots(recurrenceStorageKey)
-        delete map[id]
-        saveRecurrenceSnapshots(recurrenceStorageKey, map)
-      }
       queryClient.setQueryData<DemoEvent[]>(key, (old) => (old ?? []).filter((ev) => ev.id !== id))
     } catch {
       await queryClient.invalidateQueries({ queryKey: key })
     }
   }
 
-  const saveCategories = (nextCategories: EventCategory[]) => {
-    saveEventCategories(categoryStorageKey, nextCategories)
+  const saveCategories = async (nextCategories: EventCategory[]) => {
+    // Until the saved list arrives only the default one is known, and saving it would erase the rest.
+    if (!savedCategories) return
+    await queryClient.cancelQueries({ queryKey: categoriesKey })
     queryClient.setQueryData<EventCategory[]>(categoriesKey, nextCategories)
+    if (isDemoMode) {
+      localStorage.setItem(DEMO_CATEGORIES_KEY, JSON.stringify(nextCategories))
+      return
+    }
+    try {
+      await eventCategoriesApi.save(nextCategories)
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: categoriesKey })
+    }
   }
 
   const addCategory = (name: string, color: string) => {
@@ -245,7 +218,7 @@ export function useEvents() {
     if (duplicate) return
 
     const id = `cat-${Date.now()}-${trimmed.toLowerCase().replace(/\s+/g, '-')}`
-    saveCategories([...categories, { id, name: trimmed, color, isVisible: true }])
+    void saveCategories([...categories, { id, name: trimmed, color, isVisible: true }])
   }
 
   const updateCategory = (id: string, updates: Partial<Pick<EventCategory, 'name' | 'color'>>) => {
@@ -258,29 +231,12 @@ export function useEvents() {
           }
         : category
     )
-    saveCategories(nextCategories)
-  }
-
-  const persistRecurrence = (eventId: string, event: Pick<DemoEvent, 'recurrenceType' | 'recurrenceInterval' | 'recurrenceUnit' | 'recurrenceUntil'>) => {
-    if (isDemoMode) return
-    const map = loadRecurrenceSnapshots(recurrenceStorageKey)
-    const next: RecurrenceSnapshot = {
-      recurrenceType: event.recurrenceType,
-      recurrenceInterval: event.recurrenceInterval,
-      recurrenceUnit: event.recurrenceUnit,
-      recurrenceUntil: event.recurrenceUntil ? normalizeEventDate(event.recurrenceUntil) : undefined,
-    }
-    if (!next.recurrenceType) {
-      delete map[eventId]
-    } else {
-      map[eventId] = next
-    }
-    saveRecurrenceSnapshots(recurrenceStorageKey, map)
+    void saveCategories(nextCategories)
   }
 
   const deleteCategory = (id: string) => {
     const nextCategories = categories.filter((category) => category.id !== id)
-    saveCategories(nextCategories)
+    void saveCategories(nextCategories)
     queryClient.setQueryData<DemoEvent[]>(key, (old) =>
       (old ?? []).map((event) => (event.category === id ? { ...event, category: undefined, color: undefined } : event))
     )
@@ -290,7 +246,7 @@ export function useEvents() {
     const nextCategories = categories.map((category) =>
       category.id === id ? { ...category, isVisible: !category.isVisible } : category
     )
-    saveCategories(nextCategories)
+    void saveCategories(nextCategories)
   }
 
   return {

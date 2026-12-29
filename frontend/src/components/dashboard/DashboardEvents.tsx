@@ -14,7 +14,7 @@ const LIMIT = 4
 
 export function DashboardEvents() {
   const { t } = useTranslation('dashboard')
-  const { events, loading } = useEvents()
+  const { events, categories, loading } = useEvents()
   const dayLabels = useTodoDueLabels()
   const today = todayYmd()
   const upcoming = useMemo(
@@ -39,7 +39,7 @@ export function DashboardEvents() {
                 <span
                   aria-hidden
                   className="h-9 w-1 shrink-0 rounded-full"
-                  style={{ backgroundColor: event.color ?? 'var(--accent)' }}
+                  style={{ backgroundColor: categories.find((c) => c.id === event.category)?.color ?? event.color ?? 'var(--accent)' }}
                 />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-(--text-primary) [overflow-wrap:anywhere] group-hover:text-(--accent)">
