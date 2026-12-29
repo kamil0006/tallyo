@@ -21,6 +21,11 @@
   "periodMonth": "Miesiąc",
   "periodQuarter": "Kwartał",
   "periodYear": "Rok",
+  "update": {
+    "ready": "Jest nowa wersja Tallyo",
+    "reload": "Odśwież",
+    "later": "Później"
+  },
   "errorBoundary": {
     "title": "Coś poszło nie tak",
     "description": "Aplikacja napotkała błąd i nie mogła się wyświetlić. Spróbuj ponownie.",
